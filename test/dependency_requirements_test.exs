@@ -25,7 +25,7 @@ defmodule AttestoMCP.DependencyRequirementsTest do
     refute_matches(requirement!(:jose), ~w(1.11.12 2.0.0))
   end
 
-  test "Attesto uses the hardened-core floor and Postgrex uses its patched floor" do
+  test "Attesto uses the hardened-core floor and test database dependencies use patched floors" do
     case dependency!(:attesto) do
       {:attesto, requirement} when is_binary(requirement) ->
         assert_matches(requirement, ~w(2.29.0 2.99.0))
@@ -38,6 +38,9 @@ defmodule AttestoMCP.DependencyRequirementsTest do
       {:attesto, opts} when is_list(opts) ->
         assert opts[:path], "expected the explicit ATTESTO_PATH development dependency"
     end
+
+    assert_matches(requirement!(:db_connection), ~w(2.10.3 2.99.0))
+    refute_matches(requirement!(:db_connection), ~w(2.10.2 3.0.0))
 
     assert_matches(requirement!(:postgrex), ~w(0.22.4 0.99.0))
     refute_matches(requirement!(:postgrex), ~w(0.22.3 1.0.0))

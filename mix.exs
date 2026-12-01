@@ -87,6 +87,7 @@ defmodule AttestoMCP.MixProject do
       # test-only: the Ecto session-store adapter's behaviour-conformance tests
       # run against a real Postgres repo (`AttestoMCP.TestRepo`); a consumer's
       # own host application supplies `ecto_sql` + a driver.
+      {:db_connection, ">= 2.10.3 and < 3.0.0", only: :test},
       {:ecto_sql, "~> 3.10", only: :test},
       {:postgrex, ">= 0.22.4 and < 1.0.0", only: :test},
 
