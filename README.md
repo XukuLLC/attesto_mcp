@@ -29,6 +29,15 @@ complete Apache-2.0 server built on this package, with MCP 2026-07-28 plus
 opinionated Attesto authorization boundary, and an Igniter installer for
 Phoenix hosts.
 
+## Post-quantum deployment
+
+MCP does not add a separate cryptosystem here. Run the host on a patched OTP 29
+runtime, prefer RFC 10024 hybrid TLS, and use the registered signing algorithms
+and explicit policy supplied by `attesto`. RFC 9964 ML-DSA is opt-in and does
+not extend the FAPI 2.0 allowlist. See the core
+[post-quantum deployment guide](https://github.com/XukuLLC/attesto/blob/main/guides/post_quantum.md)
+for the runtime audit and rollover plan.
+
 ## Why use this
 
 An MCP server library gives you tools, prompts, resources, and transport
