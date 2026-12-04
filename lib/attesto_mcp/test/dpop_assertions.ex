@@ -63,12 +63,15 @@ defmodule AttestoMCP.Test.DPoPAssertions do
     * `:path` - request path (default `"/mcp"`).
     * `:method` - request method (default `:post`).
     * `:scopes` - scopes minted into the token (default the factory default).
+    * `:jwk` - proof key whose thumbprint is bound into `cnf.jkt` (default a
+      fresh classical P-256 key; pass an ML-DSA key from
+      `AttestoMCP.Test.Factory.dpop_jwk/1` to exercise an RFC 9964 key).
 
   Returns the resulting halted `Plug.Conn` for further assertions.
   """
   @spec assert_dpop_bound_bearer_rejected(plug_fun(), Attesto.Config.t(), keyword()) :: Plug.Conn.t()
   def assert_dpop_bound_bearer_rejected(plug_fun, config, opts \\ []) when is_function(plug_fun, 1) do
-    jkt = Factory.dpop_jwk() |> Factory.dpop_jkt()
+    jkt = proof_jwk(opts) |> Factory.dpop_jkt()
     token = Factory.access_token(config, token_opts(opts, dpop_jkt: jkt))
 
     conn =
@@ -94,12 +97,18 @@ defmodule AttestoMCP.Test.DPoPAssertions do
     * `:scopes` - scopes minted into the token (default the factory default).
     * `:htu` - the `htu` claim of the proof (default the factory audience). It
       must match the host's computed request URI.
+    * `:jwk` - proof key used to bind `cnf.jkt` and sign the proof (default a
+      fresh classical P-256 key; pass an ML-DSA key from
+      `AttestoMCP.Test.Factory.dpop_jwk/1` with `post_quantum: true` to test
+      RFC 9964 DPoP proofs).
+    * `:post_quantum` - set `true` when `:jwk` is an RFC 9964 AKP proof key
+      (default `false`).
 
   Returns the resulting non-halted `Plug.Conn` for further assertions.
   """
   @spec assert_dpop_proof_accepted(plug_fun(), Attesto.Config.t(), keyword()) :: Plug.Conn.t()
   def assert_dpop_proof_accepted(plug_fun, config, opts \\ []) when is_function(plug_fun, 1) do
-    jwk = Factory.dpop_jwk()
+    jwk = proof_jwk(opts)
     jkt = Factory.dpop_jkt(jwk)
     token = Factory.access_token(config, token_opts(opts, dpop_jkt: jkt))
     {proof, ^jkt} = Factory.dpop_proof(token, proof_opts(opts, jwk: jwk))
@@ -130,10 +139,18 @@ defmodule AttestoMCP.Test.DPoPAssertions do
     end
   end
 
+  defp proof_jwk(opts), do: Keyword.get_lazy(opts, :jwk, &Factory.dpop_jwk/0)
+
   defp proof_opts(opts, extra) do
-    case Keyword.fetch(opts, :htu) do
-      {:ok, htu} -> Keyword.put(extra, :htu, htu)
-      :error -> extra
+    extra
+    |> copy_opt(opts, :htu)
+    |> copy_opt(opts, :post_quantum)
+  end
+
+  defp copy_opt(target, source, key) do
+    case Keyword.fetch(source, key) do
+      {:ok, value} -> Keyword.put(target, key, value)
+      :error -> target
     end
   end
 end

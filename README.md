@@ -38,6 +38,15 @@ not extend the FAPI 2.0 allowlist. See the core
 [post-quantum deployment guide](https://github.com/XukuLLC/attesto/blob/main/guides/post_quantum.md)
 for the runtime audit and rollover plan.
 
+For an RFC 9964 resource-server lane, set `post_quantum_signatures: true` on
+the `Attesto.Config` supplied to `AttestoMCP.Plug.ProtectResource` or pass
+`post_quantum_signatures: true` directly on the plug for a per-mount opt-in.
+The same explicit switch covers ML-DSA access tokens and ML-DSA DPoP proofs;
+the default remains classical. Enable verification on every resource before the
+authorization server changes its primary signer. See
+[the post-quantum guide](guides/post_quantum.md) for rollover, metadata, and
+testing examples.
+
 ## Why use this
 
 An MCP server library gives you tools, prompts, resources, and transport

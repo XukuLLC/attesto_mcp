@@ -5,6 +5,29 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
+## [2.13.0] - 2026-12-04
+
+### Added
+
+- `AttestoMCP.Plug.Authenticate` and `AttestoMCP.Plug.ProtectResource` accept
+  an optional `:post_quantum_signatures` boolean for per-mount opt-in or
+  opt-out alongside `Attesto.Config`'s `post_quantum_signatures` switch.
+- `AttestoMCP.Test.Factory.config/1` supports `:access_token_jwk`,
+  `:access_token_keystore`, `:verification_jwks`, `:verification_pems`, and
+  `:post_quantum_signatures`, and `AttestoMCP.Test.DPoPAssertions` accepts
+  `:jwk` and `:post_quantum` for ML-DSA DPoP proofs.
+- Added `guides/post_quantum.md` documenting explicit ML-DSA verification
+  opt-in, coordinated rollover, metadata defaults, and end-to-end testing.
+- End-to-end coverage exercises ML-DSA access tokens, classical-to-ML-DSA
+  rotation overlap, classical default refusals, and independently generated
+  ML-DSA DPoP proofs through `ProtectResource`.
+
+### Changed
+
+- Requires `attesto >= 2.35.0 and < 3.0.0`, so the resource boundary inherits
+  the explicit post-quantum verification switch and the dedicated
+  access-token keystore path.
+
 ## [2.12.2] - 2026-11-22
 
 ### Security

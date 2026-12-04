@@ -11,7 +11,7 @@ defmodule AttestoMCP.MixProject do
   alias AttestoMCP.Test.DPoPAssertions
   alias AttestoMCP.Test.DPoPReplay
 
-  @version "2.12.2"
+  @version "2.13.0"
   @url "https://github.com/XukuLLC/attesto_mcp"
   @maintainers ["Neil Berkman"]
 
@@ -118,7 +118,7 @@ defmodule AttestoMCP.MixProject do
          not Enum.any?(System.argv(), &(&1 in ["hex.build", "hex.publish"])) do
       {:attesto, path: "../attesto", override: true}
     else
-      {:attesto, ">= 2.29.0 and < 3.0.0"}
+      {:attesto, ">= 2.35.0 and < 3.0.0"}
     end
   end
 
@@ -159,6 +159,7 @@ defmodule AttestoMCP.MixProject do
       extras: [
         "README.md",
         "guides/mcp_wiring.md",
+        "guides/post_quantum.md",
         "guides/proxy_origin.md",
         "CHANGELOG.md",
         "CONTRIBUTING.md",

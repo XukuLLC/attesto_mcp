@@ -2,12 +2,21 @@ defmodule AttestoMCP.Test.FactoryTest do
   @moduledoc false
   use ExUnit.Case, async: false
 
+  alias Attesto.Key
   alias Attesto.Keystore.Static
+  alias Attesto.Keystore.StaticAKP
+  alias Attesto.MLDSA
   alias AttestoMCP.Test.Factory
 
   setup do
     previous = Application.fetch_env(:attesto, Static)
-    on_exit(fn -> restore_static_config(previous) end)
+    previous_akp = Application.fetch_env(:attesto, StaticAKP)
+
+    on_exit(fn ->
+      restore_env(Static, previous)
+      restore_env(StaticAKP, previous_akp)
+    end)
+
     :ok
   end
 
@@ -45,10 +54,64 @@ defmodule AttestoMCP.Test.FactoryTest do
 
     on_exit(fn -> assert Application.fetch_env(:attesto, Static) == :error end)
 
-    assert %Attesto.Config{} = Factory.config()
+    assert %Attesto.Config{} = config = Factory.config()
+    refute config.post_quantum_signatures
+    assert config.access_token_keystore == nil
     assert {:ok, _fixture_config} = Application.fetch_env(:attesto, Static)
   end
 
-  defp restore_static_config({:ok, config}), do: Application.put_env(:attesto, Static, config)
-  defp restore_static_config(:error), do: Application.delete_env(:attesto, Static)
+  test "config rejects malformed :access_token_jwk without mutating keystore settings" do
+    Application.delete_env(:attesto, Static)
+    Application.delete_env(:attesto, StaticAKP)
+
+    assert_raise ArgumentError, ~r/:access_token_jwk must be a private RFC 9964 AKP JWK/, fn ->
+      Factory.config(access_token_jwk: %{"kty" => "AKP", "alg" => "ML-DSA-44"})
+    end
+
+    assert Application.fetch_env(:attesto, Static) == :error
+    assert Application.fetch_env(:attesto, StaticAKP) == :error
+  end
+
+  test "config supports :access_token_jwk and restores StaticAKP on exit" do
+    case MLDSA.generate_key("ML-DSA-44") do
+      {:ok, private_jwk} ->
+        assert_raise ArgumentError, ~r/:access_token_jwk must be a private RFC 9964 AKP JWK/, fn ->
+          Factory.config(access_token_jwk: Key.public_map(private_jwk))
+        end
+
+        assert_raise ArgumentError, ~r/cannot be combined with access_token_keystore/, fn ->
+          Factory.config(access_token_jwk: private_jwk, access_token_keystore: Static)
+        end
+
+        sentinel = [signing_jwk: %{"kty" => "AKP"}]
+        Application.put_env(:attesto, StaticAKP, sentinel)
+
+        outside =
+          Task.async(fn ->
+            try do
+              Factory.config(access_token_jwk: private_jwk)
+              :returned
+            rescue
+              error in ArgumentError -> {:raised, error}
+            end
+          end)
+          |> Task.await()
+
+        assert {:raised, %ArgumentError{}} = outside
+        assert Application.fetch_env(:attesto, StaticAKP) == {:ok, sentinel}
+
+        on_exit(fn -> assert Application.fetch_env(:attesto, StaticAKP) == {:ok, sentinel} end)
+
+        config = Factory.config(access_token_jwk: private_jwk)
+        assert config.keystore == Static
+        assert config.access_token_keystore == StaticAKP
+        refute config.post_quantum_signatures
+
+      {:error, reason} ->
+        assert reason in [:generation_failed, :unsupported]
+    end
+  end
+
+  defp restore_env(key, {:ok, config}), do: Application.put_env(:attesto, key, config)
+  defp restore_env(key, :error), do: Application.delete_env(:attesto, key)
 end
