@@ -6,13 +6,15 @@ defmodule AttestoMCP.Test.Factory do
   suites, including the shipped `AttestoMCP.Test.DPoPAssertions` helpers. It is
   built entirely on Attesto's published API (`Attesto.Test.DPoP`,
   `Attesto.Token.mint/3`, `Attesto.PrincipalKind.new/3`,
-  `Attesto.Config.new/1`, `Attesto.Keystore.Static`) plus JOSE, so it has no
-  dependency on any Attesto-internal test scaffolding.
+  `Attesto.Config.new/1`, `Attesto.Keystore.Static`,
+  `Attesto.Keystore.StaticAKP`) plus JOSE, so it has no dependency on any
+  Attesto-internal test scaffolding.
 
-  The module is shipped for downstream ExUnit test suites. `config/0`
+  The module is shipped for downstream ExUnit test suites. `config/1`
   registers an `ExUnit.Callbacks.on_exit/1` cleanup and must be called from
   an ExUnit test process configured with `async: false`, because
-  `Attesto.Keystore.Static` uses process-global application configuration.
+  `Attesto.Keystore.Static` and `Attesto.Keystore.StaticAKP` use
+  process-global application configuration.
 
       defmodule MyApp.MCPAuthTest do
         use ExUnit.Case
@@ -24,7 +26,10 @@ defmodule AttestoMCP.Test.Factory do
       end
   """
 
+  alias Attesto.Key
   alias Attesto.Keystore.Static
+  alias Attesto.Keystore.StaticAKP
+  alias Attesto.MLDSA
   alias Attesto.Test.DPoP, as: TestDPoP
   alias Attesto.Token
   alias AttestoMCP.Plug.Authenticate
@@ -39,18 +44,50 @@ defmodule AttestoMCP.Test.Factory do
   The signing key is registered into the `:attesto` application environment and
   the previous value is restored via `ExUnit.Callbacks.on_exit/1`, so each test
   gets an isolated keystore. Call this only from a test using `async: false`.
-  """
-  @spec config() :: Attesto.Config.t()
-  def config do
-    previous = Application.fetch_env(:attesto, Static)
 
-    ExUnit.Callbacks.on_exit(fn -> restore_static_config(previous) end)
-    Application.put_env(:attesto, Static, signing_pem: signing_pem())
+  Options:
+
+    * `:post_quantum_signatures` - opt the returned `Attesto.Config` into
+      RFC 9964 ML-DSA access-token and DPoP verification (default `false`).
+    * `:access_token_keystore` - optional dedicated access-token keystore
+      module. Mutually exclusive with `:access_token_jwk` unless set to
+      `Attesto.Keystore.StaticAKP`.
+    * `:access_token_jwk` - an RFC 9964 private AKP JWK (for example from
+      `Attesto.MLDSA.generate_key/2` or `dpop_jwk("ML-DSA-65")`). Configures
+      `Attesto.Keystore.StaticAKP` as the dedicated `:access_token_keystore`
+      while keeping `Attesto.Keystore.Static` classical, and restores
+      `StaticAKP`'s application environment on test exit. Does not enable
+      `:post_quantum_signatures` automatically; pass
+      `post_quantum_signatures: true` explicitly to verify ML-DSA tokens.
+    * `:verification_jwks` - optional list of public JWK maps added to
+      `StaticAKP` when `:access_token_jwk` is set (defaulting to the public
+      half of `:access_token_jwk`), or to `Static` otherwise for classical +
+      ML-DSA verification overlap tests.
+    * `:verification_pems` - optional list of PEM strings added to `StaticAKP`
+      when `:access_token_jwk` is set, or to `Static` otherwise, for rotation
+      overlap tests.
+  """
+  @spec config(keyword()) :: Attesto.Config.t()
+  def config(opts \\ []) when is_list(opts) do
+    access_token_jwk = validate_access_token_jwk!(opts)
+    access_token_keystore = resolve_access_token_keystore!(opts, access_token_jwk)
+    previous_static = Application.fetch_env(:attesto, Static)
+    previous_akp = if access_token_jwk, do: Application.fetch_env(:attesto, StaticAKP)
+
+    ExUnit.Callbacks.on_exit(fn ->
+      restore_env(Static, previous_static)
+      if access_token_jwk, do: restore_env(StaticAKP, previous_akp)
+    end)
+
+    put_static_env(opts, access_token_jwk)
+    if access_token_jwk, do: put_static_akp_env(access_token_jwk, opts)
 
     Attesto.Config.new(
       issuer: @issuer,
       audience: @audience,
       keystore: Static,
+      access_token_keystore: access_token_keystore,
+      post_quantum_signatures: Keyword.get(opts, :post_quantum_signatures, false),
       principal_kinds: [
         Attesto.PrincipalKind.new("user", "usr_", required_claims: [{"client_id", :non_empty_string}])
       ]
@@ -97,6 +134,7 @@ defmodule AttestoMCP.Test.Factory do
     * `:jwk` - reuse a specific key (default a fresh P-256 key).
     * `:htm` - the proof `htm` claim (default `"POST"`).
     * `:htu` - the proof `htu` claim (default the factory audience).
+    * `:post_quantum` - set `true` for an RFC 9964 AKP proof key.
   """
   @spec dpop_proof(String.t(), keyword()) :: {String.t(), String.t()}
   def dpop_proof(access_token, opts \\ []) do
@@ -110,19 +148,20 @@ defmodule AttestoMCP.Test.Factory do
         access_token: access_token,
         now: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0),
         jti: Keyword.get_lazy(opts, :jti, fn -> "proof-" <> Integer.to_string(System.unique_integer([:positive])) end),
-        allow_http: Keyword.get(opts, :allow_http, false)
+        allow_http: Keyword.get(opts, :allow_http, false),
+        post_quantum: Keyword.get(opts, :post_quantum, false)
       )
 
     {proof, dpop_jkt(jwk)}
   end
 
-  @doc "Generate a fresh P-256 JWK for use as a DPoP proof key."
-  @spec dpop_jwk() :: JOSE.JWK.t()
-  def dpop_jwk, do: TestDPoP.generate_key()
+  @doc "Generate a fresh DPoP proof key; pass an RFC 9964 algorithm string for ML-DSA."
+  @spec dpop_jwk(term()) :: JOSE.JWK.t() | map()
+  def dpop_jwk(spec \\ {:ec, "P-256"}), do: TestDPoP.generate_key(spec)
 
   @doc "Return the RFC 7638 thumbprint for a DPoP proof key."
-  @spec dpop_jkt(JOSE.JWK.t()) :: String.t()
-  def dpop_jkt(jwk), do: Attesto.DPoP.compute_jkt(JOSE.JWK.to_public(jwk))
+  @spec dpop_jkt(JOSE.JWK.t() | map()) :: String.t()
+  def dpop_jkt(jwk), do: Attesto.DPoP.compute_jkt(Key.public_map(jwk))
 
   @doc "Build a self-signed certificate (DER) for exercising mTLS sender constraints."
   @spec self_signed_cert_der() :: binary()
@@ -170,6 +209,66 @@ defmodule AttestoMCP.Test.Factory do
     JOSE.JWK.generate_key({:rsa, 2048}) |> JOSE.JWK.to_pem() |> elem(1)
   end
 
-  defp restore_static_config({:ok, config}), do: Application.put_env(:attesto, Static, config)
-  defp restore_static_config(:error), do: Application.delete_env(:attesto, Static)
+  defp validate_access_token_jwk!(opts) do
+    case Keyword.get(opts, :access_token_jwk) do
+      nil ->
+        nil
+
+      jwk when is_map(jwk) ->
+        case MLDSA.private_jwk(jwk) do
+          {:ok, private_jwk} ->
+            private_jwk
+
+          {:error, _reason} ->
+            raise ArgumentError, ":access_token_jwk must be a private RFC 9964 AKP JWK"
+        end
+
+      _other ->
+        raise ArgumentError, ":access_token_jwk must be a private RFC 9964 AKP JWK"
+    end
+  end
+
+  defp resolve_access_token_keystore!(opts, nil), do: Keyword.get(opts, :access_token_keystore)
+
+  defp resolve_access_token_keystore!(opts, _access_token_jwk) do
+    case Keyword.get(opts, :access_token_keystore) do
+      keystore when keystore in [nil, StaticAKP] ->
+        StaticAKP
+
+      other ->
+        raise ArgumentError,
+              ":access_token_jwk configures Attesto.Keystore.StaticAKP and cannot be combined with " <>
+                "access_token_keystore: #{inspect(other)}"
+    end
+  end
+
+  defp put_static_env(opts, nil) do
+    env =
+      [signing_pem: signing_pem()]
+      |> maybe_put_opt(:verification_pems, Keyword.get(opts, :verification_pems))
+      |> maybe_put_opt(:verification_jwks, Keyword.get(opts, :verification_jwks))
+
+    Application.put_env(:attesto, Static, env)
+  end
+
+  defp put_static_env(_opts, _access_token_jwk) do
+    Application.put_env(:attesto, Static, signing_pem: signing_pem())
+  end
+
+  defp put_static_akp_env(private_jwk, opts) do
+    env =
+      [
+        signing_jwk: private_jwk,
+        verification_jwks: Keyword.get(opts, :verification_jwks, [Key.public_map(private_jwk)])
+      ]
+      |> maybe_put_opt(:verification_pems, Keyword.get(opts, :verification_pems))
+
+    Application.put_env(:attesto, StaticAKP, env)
+  end
+
+  defp maybe_put_opt(env, _key, nil), do: env
+  defp maybe_put_opt(env, key, value), do: Keyword.put(env, key, value)
+
+  defp restore_env(key, {:ok, config}), do: Application.put_env(:attesto, key, config)
+  defp restore_env(key, :error), do: Application.delete_env(:attesto, key)
 end

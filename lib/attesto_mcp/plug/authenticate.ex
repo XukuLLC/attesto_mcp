@@ -125,6 +125,14 @@ defmodule AttestoMCP.Plug.Authenticate do
       Each entry must be a serialized HTTP(S) origin (RFC 6454 §6.2), with
       a host and optional port. Initialization lowercases the scheme and host
       and removes the default port. Defaults to `[]`.
+    * `:post_quantum_signatures` - optional boolean overriding
+      `config.post_quantum_signatures` for this mount only. When omitted, the
+      value on the resolved `Attesto.Config` governs (default `false`, classical
+      only). Setting `true` explicitly permits RFC 9964 ML-DSA access tokens
+      verified through `Attesto.Config.access_token_keystore/1` and RFC 9964
+      ML-DSA DPoP proofs on this mount; setting `false` keeps this mount
+      classical even if a shared `Attesto.Config` opts in. Requires `:config`
+      to resolve to an `Attesto.Config` struct. See `guides/post_quantum.md`.
     * `:allow_http` - permit an HTTP `resource_metadata` URL only for a loopback
       development endpoint. HTTPS remains the default.
 
@@ -184,6 +192,7 @@ defmodule AttestoMCP.Plug.Authenticate do
 
   import Plug.Conn
 
+  alias Attesto.Config
   alias Attesto.Plug.ResourceAuthenticate
   alias Attesto.ResourceContext
   alias Attesto.URI, as: AttestoURI
@@ -198,6 +207,7 @@ defmodule AttestoMCP.Plug.Authenticate do
     AttestoMCP.Auth.with_resource_errors(fn ->
       opts
       |> Keyword.delete(:allowed_origins)
+      |> apply_post_quantum_signatures_opt()
       |> Keyword.put_new(:claims_key, :attesto_mcp_claims)
       |> Keyword.put_new(:scopes_key, :attesto_mcp_scopes)
       |> Keyword.put_new(:sender_key, :attesto_mcp_sender)
@@ -292,6 +302,64 @@ defmodule AttestoMCP.Plug.Authenticate do
     |> Keyword.fetch!(:send_error)
     |> ResourceContext.invoke([conn, 403, %{"error" => "forbidden_origin"}])
     |> halt()
+  end
+
+  defp apply_post_quantum_signatures_opt(opts) do
+    case Keyword.fetch(opts, :post_quantum_signatures) do
+      :error ->
+        opts
+
+      {:ok, enabled} when is_boolean(enabled) ->
+        opts
+        |> Keyword.delete(:post_quantum_signatures)
+        |> wrap_config_post_quantum!(enabled)
+
+      {:ok, invalid} ->
+        raise ArgumentError,
+              "AttestoMCP.Plug.Authenticate :post_quantum_signatures must be a boolean; got #{inspect(invalid)}"
+    end
+  end
+
+  defp wrap_config_post_quantum!(opts, enabled) do
+    case Keyword.fetch(opts, :config) do
+      {:ok, source} ->
+        Keyword.put(opts, :config, wrap_config_source!(source, enabled))
+
+      :error ->
+        raise ArgumentError, "AttestoMCP.Plug.Authenticate :post_quantum_signatures requires :config"
+    end
+  end
+
+  defp wrap_config_source!(%Config{} = config, enabled), do: %{config | post_quantum_signatures: enabled}
+
+  defp wrap_config_source!(source, enabled) when is_function(source, 0),
+    do: {__MODULE__, :resolve_post_quantum_config, [source, enabled]}
+
+  defp wrap_config_source!({module, fun} = source, enabled) when is_atom(module) and is_atom(fun),
+    do: {__MODULE__, :resolve_post_quantum_config, [source, enabled]}
+
+  defp wrap_config_source!({module, fun, args} = source, enabled)
+       when is_atom(module) and is_atom(fun) and is_list(args),
+       do: {__MODULE__, :resolve_post_quantum_config, [source, enabled]}
+
+  defp wrap_config_source!(other, _enabled) do
+    raise ArgumentError,
+          "AttestoMCP.Plug.Authenticate :post_quantum_signatures requires :config to be an %Attesto.Config{}, " <>
+            "zero-arity function, or MFA tuple; got #{inspect(other)}"
+  end
+
+  @doc false
+  @spec resolve_post_quantum_config(term(), boolean()) :: Config.t()
+  def resolve_post_quantum_config(source, enabled) when is_boolean(enabled) do
+    case ResourceContext.invoke(source, []) do
+      %Config{} = config ->
+        %{config | post_quantum_signatures: enabled}
+
+      other ->
+        raise ArgumentError,
+              "AttestoMCP.Plug.Authenticate :post_quantum_signatures requires :config to resolve to an " <>
+                "%Attesto.Config{}; got #{inspect(other)}"
+    end
   end
 
   @doc false

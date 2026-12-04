@@ -57,6 +57,55 @@ through Attesto.
 replay_check = &MyApp.DPoPReplay.check_and_record/2
 ```
 
+## RFC 9964 resource-server lane
+
+Keep `post_quantum_signatures: false` (the default) until this resource has
+fetched and retained the authorization server's overlapping classical/ML-DSA
+JWKS and its runtime audit reports the required ML-DSA parameter set. Then opt
+in on the same `Attesto.Config` the protection plug receives:
+
+```elixir
+Attesto.Config.new(
+  issuer: "https://auth.example.com",
+  audience: "https://mcp.example.com/mcp",
+  keystore: MyApp.Attesto.Keystore,
+  principal_kinds: MyApp.Attesto.principal_kinds(),
+  post_quantum_signatures: true
+)
+```
+
+This enables both ML-DSA access-token verification and ML-DSA DPoP proof
+verification through `AttestoMCP.Plug.ProtectResource`. You can also pass
+`post_quantum_signatures: true` (or `false`) directly on
+`AttestoMCP.Plug.ProtectResource` / `AttestoMCP.Plug.Authenticate` to control a
+single mount without changing a shared `Attesto.Config`. It does not change the
+default when omitted and does not widen FAPI client-authentication policy.
+Deploy resource-server verification before the authorization server switches
+its current signer. Retain the outgoing classical key until token lifetime,
+clock skew, JWKS caching, and rollback windows have elapsed. See
+`guides/post_quantum.md` for coordinated rollover, metadata, and full test
+examples.
+
+For an end-to-end host test:
+
+```elixir
+{:ok, access_token_jwk} = Attesto.MLDSA.generate_key("ML-DSA-65")
+
+config =
+  AttestoMCP.Test.Factory.config(
+    access_token_jwk: access_token_jwk,
+    post_quantum_signatures: true
+  )
+
+proof_key = AttestoMCP.Test.Factory.dpop_jwk("ML-DSA-65")
+
+{proof, jkt} =
+  AttestoMCP.Test.Factory.dpop_proof(access_token,
+    jwk: proof_key,
+    post_quantum: true
+  )
+```
+
 ## 3. Mount discovery routes
 
 `use AttestoMCP.Router` adds `attesto_mcp_protected_resource_metadata/2`, which

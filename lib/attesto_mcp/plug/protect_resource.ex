@@ -121,12 +121,16 @@ defmodule AttestoMCP.Plug.ProtectResource do
       See `AttestoMCP.Plug.Authenticate` for the resolver's trust contract.
 
   Every other option is passed through to `AttestoMCP.Plug.Authenticate`:
-  `:config`, `:replay_check`, `:nonce_check`, `:nonce_issue`, `:cert_der`,
-  `:trusted_audiences`, `:htu`, `:credential_from_conn`, `:bearer_methods`, `:send_error`,
+  `:config`, `:post_quantum_signatures`, `:replay_check`, `:nonce_check`,
+  `:nonce_issue`, `:cert_der`, `:trusted_audiences`, `:htu`,
+  `:credential_from_conn`, `:bearer_methods`, `:send_error`,
   `:www_authenticate`, `:no_store`, `:principal`, `:principal_key`,
   `:claims_key`, `:scopes_key`, `:sender_key`, and `:resource_metadata_url`.
   `:allowed_origins` adds trusted browser origins to this mount. See the
   Origin validation rules in `AttestoMCP.Plug.Authenticate`.
+  RFC 9964 ML-DSA access tokens and ML-DSA DPoP proofs remain rejected by
+  default until `post_quantum_signatures: true` is set either on the supplied
+  `Attesto.Config` or directly on this plug; see `guides/post_quantum.md`.
   `:challenge_scopes` defaults to `[]`, so the built-in 401 challenge omits
   `scope`. Advertising the mount's required scopes can limit clients to the
   route minimum because they use `scopes_supported` only when the challenge
