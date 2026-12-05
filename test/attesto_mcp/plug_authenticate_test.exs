@@ -33,6 +33,26 @@ defmodule AttestoMCP.Plug.AuthenticateTest do
     assert get_resp_header(configured, "www-authenticate") == [metadata_challenge <> ~s(, scope="tools.call")]
   end
 
+  test "DPoP-only endpoints reject Bearer and advertise accepted proof algorithms", %{config: config} do
+    for token <- [Factory.access_token(config), "not-a-jwt"] do
+      response =
+        :post
+        |> conn("https://mcp.example.com/mcp")
+        |> put_req_header("authorization", "Bearer " <> token)
+        |> Factory.authenticate(config,
+          replay_check: DPoPReplay.callback(),
+          dpop_bound_access_tokens_required: true
+        )
+
+      assert response.halted
+      assert response.status == 401
+      assert JSON.decode!(response.resp_body)["error_description"] == "dpop_proof_required"
+      assert ["DPoP " <> challenge] = get_resp_header(response, "www-authenticate")
+      assert challenge =~ ~s(algs=")
+      assert challenge =~ "ES256"
+    end
+  end
+
   describe "Streamable HTTP Origin validation" do
     test "accepts a normalized pinned or listed origin behind a proxy", %{config: config} do
       token = Factory.access_token(config)

@@ -86,9 +86,9 @@ defmodule AttestoMCP.PostQuantumE2ETest do
 
     test "classical defaults reject ML-DSA access tokens even when the key is configured", %{generated: generated} do
       with_mldsa_key(generated, fn private_jwk ->
+        token = private_jwk |> install_config(true) |> mint!()
         config = install_config(private_jwk, false)
         refute config.post_quantum_signatures
-        token = mint!(config)
 
         conn =
           :post
@@ -296,8 +296,8 @@ defmodule AttestoMCP.PostQuantumE2ETest do
   describe "per-mount :post_quantum_signatures plug option" do
     test "enables ML-DSA verification per mount without mutating a shared classical config", %{generated: generated} do
       with_mldsa_key(generated, fn private_jwk ->
+        token = private_jwk |> install_config(true) |> mint!()
         shared_classical = install_config(private_jwk, false)
-        token = mint!(shared_classical)
 
         # Opt in on one mount via an MFA config callback (compile-time safe).
         pq_mount =
@@ -353,8 +353,8 @@ defmodule AttestoMCP.PostQuantumE2ETest do
 
     test "supports two-phase ProtectResource.prepare/1 with ML-DSA tokens", %{generated: generated} do
       with_mldsa_key(generated, fn private_jwk ->
+        token = private_jwk |> install_config(true) |> mint!()
         shared_classical = install_config(private_jwk, false)
-        token = mint!(shared_classical)
 
         prepared =
           ProtectResource.prepare(
@@ -623,7 +623,7 @@ defmodule AttestoMCP.PostQuantumE2ETest do
     assert reason in [:generation_failed, :unsupported]
   end
 
-  defp install_config(private_jwk, post_quantum_signatures) do
+  defp install_config(private_jwk, true) do
     Application.put_env(:attesto, StaticAKP,
       signing_jwk: private_jwk,
       verification_jwks: [Key.public_map(private_jwk)]
@@ -633,7 +633,24 @@ defmodule AttestoMCP.PostQuantumE2ETest do
       issuer: "https://auth.example.com",
       audience: @audience,
       keystore: StaticAKP,
-      post_quantum_signatures: post_quantum_signatures,
+      post_quantum_signatures: true,
+      principal_kinds: principal_kinds()
+    )
+  end
+
+  defp install_config(private_jwk, false) do
+    classical_pem = JOSE.JWK.generate_key({:rsa, 2048}) |> JOSE.JWK.to_pem() |> elem(1)
+
+    Application.put_env(:attesto, Static,
+      signing_pem: classical_pem,
+      verification_jwks: [Key.public_map(private_jwk)]
+    )
+
+    Config.new(
+      issuer: "https://auth.example.com",
+      audience: @audience,
+      keystore: Static,
+      post_quantum_signatures: false,
       principal_kinds: principal_kinds()
     )
   end

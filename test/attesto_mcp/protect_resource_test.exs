@@ -33,6 +33,25 @@ defmodule AttestoMCP.Plug.ProtectResourceTest do
     assert conn.assigns.attesto_mcp_scopes == [Scopes.tools_call()]
   end
 
+  test "passes the DPoP-only policy through the composed resource boundary", %{config: config} do
+    for token <- [Factory.access_token(config, scopes: [Scopes.tools_call()]), "not-a-jwt"] do
+      conn =
+        :post
+        |> conn("/mcp")
+        |> put_req_header("authorization", "Bearer " <> token)
+        |> protect(config,
+          scopes: [Scopes.tools_call()],
+          replay_check: DPoPReplay.callback(),
+          dpop_bound_access_tokens_required: true
+        )
+
+      assert conn.halted
+      assert conn.status == 401
+      assert ["DPoP " <> challenge] = get_resp_header(conn, "www-authenticate")
+      assert challenge =~ ~s(algs=")
+    end
+  end
+
   describe "RFC 8707 / RFC 9728 per-resource audience confinement" do
     test "accepts a scalar token audience matching this resource's identifier", %{config: config} do
       resource = "https://mcp.example.com/mcp/reports"

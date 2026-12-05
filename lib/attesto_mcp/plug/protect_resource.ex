@@ -121,7 +121,8 @@ defmodule AttestoMCP.Plug.ProtectResource do
       See `AttestoMCP.Plug.Authenticate` for the resolver's trust contract.
 
   Every other option is passed through to `AttestoMCP.Plug.Authenticate`:
-  `:config`, `:post_quantum_signatures`, `:replay_check`, `:nonce_check`,
+  `:config`, `:post_quantum_signatures`,
+  `:dpop_bound_access_tokens_required`, `:replay_check`, `:nonce_check`,
   `:nonce_issue`, `:cert_der`, `:trusted_audiences`, `:htu`,
   `:credential_from_conn`, `:bearer_methods`, `:send_error`,
   `:www_authenticate`, `:no_store`, `:principal`, `:principal_key`,

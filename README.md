@@ -200,7 +200,7 @@ either here.
 ```elixir
 def deps do
   [
-    {:attesto_mcp, "~> 2.12"}
+    {:attesto_mcp, "~> 2.14"}
   ]
 end
 ```
@@ -271,6 +271,13 @@ plug AttestoMCP.Plug.ProtectResource,
   resource_audience: :resource,
   scopes: [AttestoMCP.Scopes.tools_call()]
 ```
+
+For an endpoint that must never accept Bearer presentation, add
+`dpop_bound_access_tokens_required: true`. The boundary then requires a
+DPoP-bound token and proof on every request and returns a DPoP challenge listing
+the proof algorithms accepted by the endpoint's effective classical or
+post-quantum policy. Configure a shared `replay_check`; this policy does not
+weaken the existing replay-store requirement.
 
 When one MCP endpoint serves methods with different scope requirements, use
 the same boundary in two explicit phases. Authenticate before inspecting the
@@ -577,11 +584,11 @@ A stable `2.x` release. Public functions remain compatible within 2.x where
 security permits. Security and correctness fixes may tighten validation or
 derived defaults in a minor release; the CHANGELOG identifies required
 migrations and behavior changes. Pin an exact minor when unchanged behavior is
-required. Pin to `~> 2.12` for the current security boundary.
+required. Pin to `~> 2.14` for the current security boundary.
 
 ## Security notes
 
-- Deploy AttestoMCP 2.12.0 with Attesto 2.29.0 or later in the 2.x line. This
+- Deploy AttestoMCP 2.14.0 with Attesto 2.37.0 or later in the 2.x line. This
   floor supplies the shared protected-resource metadata, strict URI policy, and
   null-aware confirmation checks used directly by the MCP boundary.
 - Use HTTPS for HTTP MCP servers.
