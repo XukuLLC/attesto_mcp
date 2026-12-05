@@ -24,7 +24,8 @@ defmodule AttestoMCP.Plug.Authenticate do
   Options accepted by `Attesto.Plug.Authenticate`, including `:config`,
   `:replay_check`, `:nonce_check`, `:nonce_issue`, `:cert_der`,
   `:trusted_audiences`, `:htu`, `:credential_from_conn`, `:bearer_methods`,
-  `:send_error`, `:www_authenticate`, and `:no_store`, are passed through.
+  `:dpop_bound_access_tokens_required`, `:send_error`, `:www_authenticate`, and
+  `:no_store`, are passed through.
   `:origin` is this plug's own option (see below) and is not passed to core
   as core's `:origin`; a pinned origin reaches core as the DPoP `:htu`.
 
@@ -133,6 +134,12 @@ defmodule AttestoMCP.Plug.Authenticate do
       ML-DSA DPoP proofs on this mount; setting `false` keeps this mount
       classical even if a shared `Attesto.Config` opts in. Requires `:config`
       to resolve to an `Attesto.Config` struct. See `guides/post_quantum.md`.
+    * `:dpop_bound_access_tokens_required` - require DPoP presentation and a
+      DPoP-bound access token on this MCP endpoint. Bearer presentation is
+      refused before token verification, and built-in DPoP challenges advertise
+      the algorithms accepted under the effective classical/post-quantum
+      policy. Defaults to `false` and requires DPoP replay protection (or the
+      explicit unprotected-replay acknowledgement accepted by core Attesto).
     * `:allow_http` - permit an HTTP `resource_metadata` URL only for a loopback
       development endpoint. HTTPS remains the default.
 

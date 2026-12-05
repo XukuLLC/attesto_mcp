@@ -226,6 +226,17 @@ token acceptance. A configured core audience alone no longer suffices. For a
 deliberate alternative, use a non-empty `trusted_audiences` list or a one-arity
 claims resolver as documented by `AttestoMCP.Plug.Authenticate`.
 
+To make a resource DPoP-only, set
+`dpop_bound_access_tokens_required: true` on `ProtectResource` (or
+`Authenticate`) and configure the shared `replay_check`. Bearer presentation is
+then refused before token verification, while the DPoP challenge advertises the
+proof algorithms accepted by that mount. This is independent of the optional
+`post_quantum_signatures` switch: the default list remains classical, and the
+explicit post-quantum opt-in extends the accepted and advertised list together.
+Publish the same `dpop_bound_access_tokens_required: true` value and effective
+`dpop_signing_alg_values_supported` list in that endpoint's RFC 9728 protected
+resource metadata so clients select DPoP before obtaining a token.
+
 ## Combined authorization server and multiple MCP resources
 
 One Phoenix host can mount one `attesto_phoenix` authorization-server catalog

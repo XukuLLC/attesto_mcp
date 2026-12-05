@@ -5,6 +5,32 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
+## [2.14.0] - 2026-12-05
+
+### Added
+
+- `AttestoMCP.Plug.Authenticate` and
+  `AttestoMCP.Plug.ProtectResource` pass through core Attesto's
+  `:dpop_bound_access_tokens_required` policy. DPoP-only MCP endpoints reject
+  Bearer presentation before token verification and emit DPoP challenges that
+  list the accepted proof algorithms under the effective classical or
+  post-quantum policy.
+- The MCP wiring guide documents DPoP-only resources independently from the
+  explicit ML-DSA opt-in and preserves the replay-store requirement.
+
+### Changed
+
+- Every DPoP challenge, including a challenge from a mount that also accepts
+  Bearer tokens, now lists the proof algorithms accepted by that mount.
+- `AttestoMCP.Test.Factory.config/1` requires
+  `post_quantum_signatures: true` when `:access_token_jwk` is an ML-DSA key,
+  matching Attesto's fail-closed signing policy, and validates that combination
+  before mutating test application configuration.
+- `AttestoMCP.Test.Factory.self_signed_cert_der/0` now generates P-256/SHA-256
+  certificates instead of the legacy SHA-1 defaults from `:public_key`.
+- Requires `attesto >= 2.37.0 and < 3.0.0` for DPoP-only protected-resource
+  enforcement and algorithm-bearing DPoP challenges.
+
 ## [2.13.0] - 2026-12-04
 
 ### Added

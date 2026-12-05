@@ -1,6 +1,6 @@
 # Post-quantum verification on an MCP resource server
 
-`attesto_mcp` delegates token and DPoP verification to `attesto` (`>= 2.35.0`).
+`attesto_mcp` delegates token and DPoP verification to `attesto` (`>= 2.37.0`).
 Classical defaults are unchanged: `post_quantum_signatures` defaults to `false`,
 RFC 9728 `dpop_signing_alg_values_supported` advertises only classical
 algorithms by default, and FAPI 2.0 policy is unchanged.

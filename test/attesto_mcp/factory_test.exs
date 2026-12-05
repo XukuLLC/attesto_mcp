@@ -84,6 +84,8 @@ defmodule AttestoMCP.Test.FactoryTest do
         end
 
         sentinel = [signing_jwk: %{"kty" => "AKP"}]
+        static_sentinel = [signing_pem: "unchanged"]
+        Application.put_env(:attesto, Static, static_sentinel)
         Application.put_env(:attesto, StaticAKP, sentinel)
 
         outside =
@@ -98,18 +100,35 @@ defmodule AttestoMCP.Test.FactoryTest do
           |> Task.await()
 
         assert {:raised, %ArgumentError{}} = outside
+        assert Application.fetch_env(:attesto, Static) == {:ok, static_sentinel}
         assert Application.fetch_env(:attesto, StaticAKP) == {:ok, sentinel}
 
-        on_exit(fn -> assert Application.fetch_env(:attesto, StaticAKP) == {:ok, sentinel} end)
+        on_exit(fn ->
+          assert Application.fetch_env(:attesto, Static) == {:ok, static_sentinel}
+          assert Application.fetch_env(:attesto, StaticAKP) == {:ok, sentinel}
+        end)
 
-        config = Factory.config(access_token_jwk: private_jwk)
+        config = Factory.config(access_token_jwk: private_jwk, post_quantum_signatures: true)
         assert config.keystore == Static
         assert config.access_token_keystore == StaticAKP
-        refute config.post_quantum_signatures
+        assert config.post_quantum_signatures
 
       {:error, reason} ->
         assert reason in [:generation_failed, :unsupported]
     end
+  end
+
+  test "self_signed_cert_der uses P-256 and an ECDSA SHA-256 signature" do
+    certificate = Factory.self_signed_cert_der() |> :public_key.pkix_decode_cert(:otp)
+    {:OTPCertificate, tbs, {:SignatureAlgorithm, signature_oid, _parameters}, _signature} = certificate
+
+    {:OTPTBSCertificate, _version, _serial, {:SignatureAlgorithm, ^signature_oid, _}, _issuer, _validity, _subject,
+     subject_public_key_info, _issuer_uid, _subject_uid, _extensions} = tbs
+
+    assert signature_oid == {1, 2, 840, 10_045, 4, 3, 2}
+
+    assert {:OTPSubjectPublicKeyInfo, {:PublicKeyAlgorithm, {1, 2, 840, 10_045, 2, 1}, _}, _key} =
+             subject_public_key_info
   end
 
   defp restore_env(key, {:ok, config}), do: Application.put_env(:attesto, key, config)

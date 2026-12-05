@@ -56,9 +56,9 @@ defmodule AttestoMCP.Test.Factory do
       `Attesto.MLDSA.generate_key/2` or `dpop_jwk("ML-DSA-65")`). Configures
       `Attesto.Keystore.StaticAKP` as the dedicated `:access_token_keystore`
       while keeping `Attesto.Keystore.Static` classical, and restores
-      `StaticAKP`'s application environment on test exit. Does not enable
-      `:post_quantum_signatures` automatically; pass
-      `post_quantum_signatures: true` explicitly to verify ML-DSA tokens.
+      `StaticAKP`'s application environment on test exit. Requires
+      `post_quantum_signatures: true`, matching Attesto's fail-closed
+      access-token signing policy.
     * `:verification_jwks` - optional list of public JWK maps added to
       `StaticAKP` when `:access_token_jwk` is set (defaulting to the public
       half of `:access_token_jwk`), or to `Static` otherwise for classical +
@@ -71,6 +71,7 @@ defmodule AttestoMCP.Test.Factory do
   def config(opts \\ []) when is_list(opts) do
     access_token_jwk = validate_access_token_jwk!(opts)
     access_token_keystore = resolve_access_token_keystore!(opts, access_token_jwk)
+    validate_post_quantum_signing_policy!(access_token_keystore, opts)
     previous_static = Application.fetch_env(:attesto, Static)
     previous_akp = if access_token_jwk, do: Application.fetch_env(:attesto, StaticAKP)
 
@@ -166,7 +167,12 @@ defmodule AttestoMCP.Test.Factory do
   @doc "Build a self-signed certificate (DER) for exercising mTLS sender constraints."
   @spec self_signed_cert_der() :: binary()
   def self_signed_cert_der do
-    %{cert: der} = :public_key.pkix_test_root_cert(~c"CN=attesto-mcp-test", [])
+    %{cert: der} =
+      :public_key.pkix_test_root_cert(~c"attesto-mcp-test",
+        key: {:namedCurve, :secp256r1},
+        digest: :sha256
+      )
+
     der
   end
 
@@ -271,4 +277,14 @@ defmodule AttestoMCP.Test.Factory do
 
   defp restore_env(key, {:ok, config}), do: Application.put_env(:attesto, key, config)
   defp restore_env(key, :error), do: Application.delete_env(:attesto, key)
+
+  defp validate_post_quantum_signing_policy!(StaticAKP, opts) do
+    if Keyword.get(opts, :post_quantum_signatures, false) != true do
+      raise ArgumentError,
+            "AttestoMCP.Test.Factory :access_token_jwk or StaticAKP access-token keystore " <>
+              "requires post_quantum_signatures: true"
+    end
+  end
+
+  defp validate_post_quantum_signing_policy!(_keystore, _opts), do: :ok
 end
