@@ -5,6 +5,51 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
+## [2.15.0] - 2026-12-10
+
+Requires `attesto >= 2.39.0 and < 3.0.0`.
+
+### Behavior change
+
+`AttestoMCP.Metadata.protected_resource/1` and `/3` now apply a per-mount
+`:post_quantum_signatures` override from `:authenticate` when deriving
+`dpop_signing_alg_values_supported`, using the same policy helper as
+`AttestoMCP.Plug.Authenticate.init/1`.
+
+- **Before:** deriving metadata from
+  `authenticate: [config: config, replay_check: ..., post_quantum_signatures: override]`
+  ignored `:post_quantum_signatures` and read only `config.post_quantum_signatures`.
+  A mount with `config.post_quantum_signatures: true` and
+  `post_quantum_signatures: false` advertised ML-DSA algorithms in metadata while
+  rejecting ML-DSA DPoP proofs and omitting ML-DSA from `WWW-Authenticate` `algs`;
+  the inverse combination (`config` `false`, mount `true`) omitted ML-DSA from
+  metadata while advertising it in `WWW-Authenticate` `algs`.
+- **After:** derived `dpop_signing_alg_values_supported` applies the mount's
+  `:post_quantum_signatures` override on top of `config.post_quantum_signatures`,
+  so the advertised algorithm list matches the mount's `WWW-Authenticate` `algs`
+  for every combination of config switch and mount override.
+
+### Changed
+
+- Raises the `attesto` dependency floor to `>= 2.38.0 and < 3.0.0` so a
+  per-mount `:dpop_algs` option narrows accepted DPoP proof algorithms along
+  with `WWW-Authenticate` `algs` and `:authenticate`-derived protected-resource
+  metadata.
+
+### Security
+
+- Raises the documented Erlang/OTP runtime floor in `SECURITY.md` and the CI
+  workflow pins to OTP 27.3.4.21, 28.5.0.10, and 29.2. Those releases carry the
+  December 2026 `public_key`, `ssl`, and `inet_drv` security fixes
+  (CVE-2026-129343, CVE-2026-130425, CVE-2026-123639, CVE-2026-128875, and
+  CVE-2026-133565).
+
+### Documentation
+
+- Updates the documented RFC 9964 ML-DSA runtime baseline to OTP 28.5 or later
+  linked to OpenSSL 3.5 or later (rather than OTP 29 only) in `README.md`,
+  `SECURITY.md`, `guides/post_quantum.md`, and `test/test_helper.exs`.
+
 ## [2.14.0] - 2026-12-05
 
 ### Added

@@ -27,37 +27,33 @@ defmodule AttestoMCP.Test.DPoPAssertionsTest do
     assert conn.assigns.attesto_mcp_sender.binding == :dpop
   end
 
+  @tag :post_quantum
   test "supports ML-DSA access tokens and ML-DSA DPoP proofs when opted in" do
-    case MLDSA.generate_key("ML-DSA-44") do
-      {:ok, access_token_jwk} ->
-        proof_key = Factory.dpop_jwk("ML-DSA-44")
+    assert {:ok, access_token_jwk} = MLDSA.generate_key("ML-DSA-44")
+    proof_key = Factory.dpop_jwk("ML-DSA-44")
 
-        pq_config =
-          Factory.config(
-            access_token_jwk: access_token_jwk,
-            post_quantum_signatures: true
-          )
+    pq_config =
+      Factory.config(
+        access_token_jwk: access_token_jwk,
+        post_quantum_signatures: true
+      )
 
-        rejected =
-          assert_dpop_bound_bearer_rejected(protect_fun(pq_config), pq_config,
-            jwk: proof_key,
-            scopes: [Scopes.tools_call()]
-          )
+    rejected =
+      assert_dpop_bound_bearer_rejected(protect_fun(pq_config), pq_config,
+        jwk: proof_key,
+        scopes: [Scopes.tools_call()]
+      )
 
-        assert rejected.status == 401
+    assert rejected.status == 401
 
-        accepted =
-          assert_dpop_proof_accepted(protect_fun(pq_config), pq_config,
-            jwk: proof_key,
-            post_quantum: true,
-            scopes: [Scopes.tools_call()]
-          )
+    accepted =
+      assert_dpop_proof_accepted(protect_fun(pq_config), pq_config,
+        jwk: proof_key,
+        post_quantum: true,
+        scopes: [Scopes.tools_call()]
+      )
 
-        assert accepted.assigns.attesto_mcp_sender.binding == :dpop
-
-      {:error, reason} ->
-        assert reason in [:generation_failed, :unsupported]
-    end
+    assert accepted.assigns.attesto_mcp_sender.binding == :dpop
   end
 
   defp protect_fun(config) do

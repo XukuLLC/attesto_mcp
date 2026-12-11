@@ -1,12 +1,28 @@
 # Store tests are tagged `:ecto` and excluded by default; they run only when a
 # SQL backend is available (`mix test --include ecto`). The database is
-# provisioned only when those tests are included, so the default run needs no
-# running SQL server.
+# provisioned only when those tests are included, so the default run works
+# without a running SQL server.
+#
+# ML-DSA tests are tagged `:post_quantum` and excluded when the runtime lacks
+# ML-DSA support (OTP 28.5 or later linked to OpenSSL 3.5 or later).
 
 alias AttestoMCP.TestRepo
 alias AttestoMCP.TestRepo.Migrations.CreateSessions
 
-ExUnit.configure(exclude: [:ecto])
+mldsa_supported? = Attesto.MLDSA.supported_algorithms() == Attesto.MLDSA.algorithms()
+
+excludes =
+  if mldsa_supported? do
+    [:ecto]
+  else
+    IO.puts(
+      "Excluding :post_quantum tests: runtime lacks ML-DSA support (OTP 28.5 or later linked to OpenSSL 3.5 or later)."
+    )
+
+    [:ecto, :post_quantum]
+  end
+
+ExUnit.configure(exclude: excludes)
 
 ecto_included? =
   ExUnit.configuration()

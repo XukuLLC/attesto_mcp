@@ -24,8 +24,8 @@ defmodule AttestoMCP.Plug.Authenticate do
   Options accepted by `Attesto.Plug.Authenticate`, including `:config`,
   `:replay_check`, `:nonce_check`, `:nonce_issue`, `:cert_der`,
   `:trusted_audiences`, `:htu`, `:credential_from_conn`, `:bearer_methods`,
-  `:dpop_bound_access_tokens_required`, `:send_error`, `:www_authenticate`, and
-  `:no_store`, are passed through.
+  `:dpop_algs`, `:dpop_bound_access_tokens_required`, `:send_error`,
+  `:www_authenticate`, and `:no_store`, are passed through.
   `:origin` is this plug's own option (see below) and is not passed to core
   as core's `:origin`; a pinned origin reaches core as the DPoP `:htu`.
 
@@ -134,6 +134,13 @@ defmodule AttestoMCP.Plug.Authenticate do
       ML-DSA DPoP proofs on this mount; setting `false` keeps this mount
       classical even if a shared `Attesto.Config` opts in. Requires `:config`
       to resolve to an `Attesto.Config` struct. See `guides/post_quantum.md`.
+    * `:dpop_algs` - pass-through option forwarded to
+      `Attesto.Plug.Authenticate` that narrows the DPoP proof signing
+      algorithms accepted by this mount (RFC 9449 §4.3). Only algorithms
+      permitted under the mount's effective classical or post-quantum policy
+      and listed in `:dpop_algs` are accepted; built-in `WWW-Authenticate`
+      DPoP challenges and `:authenticate`-derived RFC 9728 metadata advertise
+      the same narrowed list.
     * `:dpop_bound_access_tokens_required` - require DPoP presentation and a
       DPoP-bound access token on this MCP endpoint. Bearer presentation is
       refused before token verification, and built-in DPoP challenges advertise
@@ -311,7 +318,9 @@ defmodule AttestoMCP.Plug.Authenticate do
     |> halt()
   end
 
-  defp apply_post_quantum_signatures_opt(opts) do
+  @doc false
+  @spec apply_post_quantum_signatures_opt(keyword()) :: keyword()
+  def apply_post_quantum_signatures_opt(opts) do
     case Keyword.fetch(opts, :post_quantum_signatures) do
       :error ->
         opts

@@ -22,7 +22,12 @@ jobs:
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: "1.18.4"
-          otp-version: "28.5.0.8"
+          otp-version: "28.5.0.10"
+
+      - name: Report crypto runtime
+        run: |
+          openssl version -a | head -3 || true
+          erl -noshell -eval '_ = application:load(crypto), {ok, Vsn} = application:get_key(crypto, vsn), io:format("OTP ~s, crypto ~s, ~p~n", [erlang:system_info(otp_release), Vsn, crypto:info_lib()]), halt().'
 
       - name: Install Hex and Rebar
         run: |
@@ -53,7 +58,7 @@ jobs:
         run: mix run verify.exs
 
   minimum-consumer:
-    name: Minimum production consumer (Attesto 2.37.0)
+    name: Minimum production consumer (Attesto 2.39.0)
     runs-on: ubuntu-latest
 
     defaults:
@@ -71,7 +76,12 @@ jobs:
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: "1.18.4"
-          otp-version: "28.5.0.8"
+          otp-version: "28.5.0.10"
+
+      - name: Report crypto runtime
+        run: |
+          openssl version -a | head -3 || true
+          erl -noshell -eval '_ = application:load(crypto), {ok, Vsn} = application:get_key(crypto, vsn), io:format("OTP ~s, crypto ~s, ~p~n", [erlang:system_info(otp_release), Vsn, crypto:info_lib()]), halt().'
 
       - name: Install dependencies
         run: |
@@ -97,10 +107,13 @@ jobs:
       matrix:
         include:
           - elixir: "1.18.4"
-            otp: "28.5.0.8"
+            otp: "28.5.0.10"
           - elixir: "1.19.4"
-            otp: "28.5.0.8"
+            otp: "28.5.0.10"
             lint: true
+          - elixir: "1.20.5"
+            otp: "29.2"
+            post_quantum: true
 
     services:
       postgres:
@@ -129,6 +142,11 @@ jobs:
         with:
           elixir-version: ${{ matrix.elixir }}
           otp-version: ${{ matrix.otp }}
+
+      - name: Report crypto runtime
+        run: |
+          openssl version -a | head -3 || true
+          erl -noshell -eval '_ = application:load(crypto), {ok, Vsn} = application:get_key(crypto, vsn), io:format("OTP ~s, crypto ~s, ~p~n", [erlang:system_info(otp_release), Vsn, crypto:info_lib()]), halt().'
 
       - name: Restore dependencies cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -162,7 +180,17 @@ jobs:
       - name: Compile (warnings as errors)
         run: mix compile --warnings-as-errors
 
+      - name: Assert ML-DSA capability
+        if: ${{ matrix.post_quantum }}
+        run: |
+          mix run -e 'unless match?({:ok, _}, Attesto.MLDSA.generate_key("ML-DSA-44")), do: System.halt(1)'
+
+      - name: Run post-quantum tests
+        if: ${{ matrix.post_quantum }}
+        run: mix test --only post_quantum --trace
+
       - name: Run tests
+        if: ${{ !matrix.post_quantum }}
         run: mix test --include ecto --trace
 
       - name: Check formatting
@@ -180,7 +208,7 @@ jobs:
         run: mix docs --warnings-as-errors
 
   attesto-2-hex:
-    name: Published Attesto >= 2.37.0 compatibility
+    name: Published Attesto >= 2.39.0 compatibility
     runs-on: ubuntu-latest
 
     env:
@@ -194,7 +222,12 @@ jobs:
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: "1.19.4"
-          otp-version: "28.5.0.8"
+          otp-version: "28.5.0.10"
+
+      - name: Report crypto runtime
+        run: |
+          openssl version -a | head -3 || true
+          erl -noshell -eval '_ = application:load(crypto), {ok, Vsn} = application:get_key(crypto, vsn), io:format("OTP ~s, crypto ~s, ~p~n", [erlang:system_info(otp_release), Vsn, crypto:info_lib()]), halt().'
 
       - name: Resolve published Attesto 2
         run: |
@@ -209,7 +242,7 @@ jobs:
       - name: Assert published hardened Attesto dependency
         run: >-
           mix run --no-compile -e 'version = Application.spec(:attesto, :vsn) |> to_string();
-          unless Version.match?(version, ">= 2.37.0 and < 3.0.0"), do: System.halt(1)'
+          unless Version.match?(version, ">= 2.39.0 and < 3.0.0"), do: System.halt(1)'
 
       - name: Run tests against published Attesto 2
         run: mix test --trace

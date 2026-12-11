@@ -4,8 +4,13 @@ defmodule AttestoMCP.MetadataTest do
 
   import Plug.Test
 
+  alias Attesto.DPoP
+  alias Attesto.MLDSA
   alias AttestoMCP.Metadata
+  alias AttestoMCP.Plug.Authenticate
+  alias AttestoMCP.Plug.ProtectResource
   alias AttestoMCP.Scopes
+  alias AttestoMCP.Test.DPoPReplay
   alias AttestoMCP.Test.Factory
 
   test "protected resource metadata includes MCP OAuth handoff fields" do
@@ -84,6 +89,102 @@ defmodule AttestoMCP.MetadataTest do
       assert explicit["dpop_signing_alg_values_supported"] == ["ES256"]
       refute Map.has_key?(explicit, "authenticate")
     end
+
+    @tag :post_quantum
+    test ":authenticate follows per-mount :post_quantum_signatures override and matches WWW-Authenticate algs" do
+      combinations = [
+        {false, false, false},
+        {false, true, true},
+        {true, false, false},
+        {true, true, true},
+        {false, :omitted, false},
+        {true, :omitted, true}
+      ]
+
+      for {config_pq?, mount_override, expected_pq?} <- combinations do
+        config = Factory.config(post_quantum_signatures: config_pq?)
+
+        for config_source <- [config, {__MODULE__, :identity_config, [config]}] do
+          base_auth_opts = [
+            config: config_source,
+            resource_audience: "https://mcp.example.com/mcp",
+            resource_path: "/mcp",
+            base_url: "https://mcp.example.com",
+            replay_check: DPoPReplay.callback(),
+            dpop_bound_access_tokens_required: true
+          ]
+
+          auth_opts =
+            case mount_override do
+              :omitted -> base_auth_opts
+              override -> Keyword.put(base_auth_opts, :post_quantum_signatures, override)
+            end
+
+          metadata_from_opts =
+            Metadata.protected_resource(
+              resource: "https://mcp.example.com/mcp",
+              authorization_servers: ["https://auth.example.com"],
+              authenticate: auth_opts
+            )
+
+          metadata_from_conn =
+            Metadata.protected_resource(conn(:get, "/"), "/mcp",
+              config: config_source,
+              base_url: "https://mcp.example.com",
+              authenticate: auth_opts
+            )
+
+          auth_response =
+            :post
+            |> conn("/mcp")
+            |> Authenticate.call(Authenticate.init(auth_opts))
+
+          protect_response =
+            :post
+            |> conn("/mcp")
+            |> ProtectResource.call(ProtectResource.init(Keyword.put(auth_opts, :scopes, [Scopes.tools_call()])))
+
+          auth_challenge_algs = dpop_challenge_algs!(auth_response)
+          protect_challenge_algs = dpop_challenge_algs!(protect_response)
+          expected_algs = DPoP.allowed_algs(post_quantum: expected_pq?)
+
+          assert auth_challenge_algs == expected_algs
+          assert protect_challenge_algs == expected_algs
+          assert metadata_from_opts["dpop_signing_alg_values_supported"] == auth_challenge_algs
+          assert metadata_from_conn["dpop_signing_alg_values_supported"] == auth_challenge_algs
+
+          if expected_pq? do
+            for alg <- MLDSA.algorithms() do
+              assert alg in metadata_from_opts["dpop_signing_alg_values_supported"]
+            end
+          else
+            for alg <- MLDSA.algorithms() do
+              refute alg in metadata_from_opts["dpop_signing_alg_values_supported"]
+            end
+          end
+        end
+      end
+    end
+
+    test ":authenticate rejects invalid :post_quantum_signatures values" do
+      config = Factory.config()
+
+      assert_raise ArgumentError, ~r/:post_quantum_signatures must be a boolean/, fn ->
+        Metadata.protected_resource(
+          resource: "https://mcp.example.com/mcp",
+          authorization_servers: ["https://auth.example.com"],
+          authenticate: [config: config, replay_check: DPoPReplay.callback(), post_quantum_signatures: "yes"]
+        )
+      end
+    end
+  end
+
+  def identity_config(config), do: config
+
+  defp dpop_challenge_algs!(conn) do
+    assert ["DPoP " <> challenge] = Plug.Conn.get_resp_header(conn, "www-authenticate")
+    assert [_, algs] = Regex.run(~r/\balgs="([^"]+)"/, challenge)
+    String.split(algs, " ")
   end
 
   test "protected resource metadata can be derived from a Plug connection" do

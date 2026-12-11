@@ -27,18 +27,34 @@ reporting an issue.
 ## Runtime floor
 
 Every outbound TLS connection a host makes alongside this package, such as
-authorization-server metadata and JWKS fetches, rides Erlang/OTP `ssl`. Two 2026 OTP advisories
-let a TLS client skip server authentication: CVE-2026-55953 (TLS 1.2 and DTLS
-client accepts an unoffered anonymous cipher suite; fixed in OTP 27.3.4.15,
-28.5.0.4, 29.0.4) and CVE-2026-89422 (TLS 1.3 client skips server
-authentication on an unsolicited `pre_shared_key` extension; fixed in OTP
-27.3.4.18, 28.5.0.7, 29.1.1). Run this package on OTP 27.3.4.19, 28.5.0.8, or
-29.1.2 or later, which also carry the October 2026 `ssl` and `inets` fixes.
-OTP 26 has received no security patches since OTP 29.0 shipped.
+authorization-server metadata and JWKS fetches, and any inbound TLS or mTLS
+termination on the host ride Erlang/OTP `ssl` and `public_key`. Two earlier
+2026 OTP advisories let a TLS client skip server authentication:
+CVE-2026-55953 (TLS 1.2 and DTLS client accepts an unoffered anonymous cipher
+suite; fixed in OTP 27.3.4.15, 28.5.0.4, 29.0.4) and CVE-2026-89422 (TLS 1.3
+client skips server authentication on an unsolicited `pre_shared_key`
+extension; fixed in OTP 27.3.4.18, 28.5.0.7, 29.1.1). Five December 2026 OTP
+advisories address `public_key`, `ssl`, and `inet_drv` defects:
+CVE-2026-129343 (`public_key` `pkix_path_validation` computes permitted
+name-constraint subtree intersections wrongly, allowing a leaf `dNSName`,
+`URI`, or `rfc822Name` disallowed by a subordinate CA, including during TLS
+client-certificate verification), CVE-2026-130425 (`public_key` reads the
+outer unsigned `signatureAlgorithm` field of a certificate, CRL, or OCSP
+response without comparing it with the signed field or issuer key for EdDSA,
+ML-DSA, and SLH-DSA issuers), CVE-2026-123639 (`ssl` builds candidate paths
+from unordered or extra peer certificates with quadratic signature
+verifications before a trust decision), CVE-2026-128875 (heap buffer overflow
+in `inet_drv` TCP packet parsing with `{read_ahead, false}` and `asn1`,
+`line`, or `http` packet modes), and CVE-2026-133565 (`{packet, 4}` length
+wrap exposing VM memory when `packet_size` is near `UINT_MAX`). Run this
+package on OTP 27.3.4.21, 28.5.0.10, or 29.2 or later, which carry those
+December 2026 fixes as well as the earlier `ssl` and `inets` fixes. OTP 26
+has received no security patches since OTP 29.0 shipped and has no fix for
+CVE-2026-128875.
 
 ## Post-quantum deployment posture
 
-For new deployments, prefer a fully patched OTP 29 runtime linked to OpenSSL
+For new deployments, prefer fully patched OTP 28.5 or later linked to OpenSSL
 3.5 or later and RFC 10024 hybrid TLS. MCP does not define a separate key or
 signature format in this package; registered signature support and policy come
 from `attesto`. RFC 9964 ML-DSA remains opt-in and outside the FAPI 2.0

@@ -41,6 +41,7 @@ defmodule AttestoMCP.Metadata do
   """
 
   alias Attesto.ResourceMetadata
+  alias AttestoMCP.Plug.Authenticate
   alias AttestoMCP.Scopes
 
   @doc """
@@ -66,7 +67,11 @@ defmodule AttestoMCP.Metadata do
 
   Pass `:authenticate` with the option list given to
   `AttestoMCP.Plug.ProtectResource` (or `AttestoMCP.Plug.Authenticate`) to have
-  that default follow the plug: when those options cannot accept a DPoP request
+  that default follow the plug: when those options accept DPoP, the advertised
+  list uses the mount's effective policy — including `config.post_quantum_signatures`
+  and any per-mount `:post_quantum_signatures` override — matching the `algs`
+  parameter in the mount's `WWW-Authenticate` DPoP challenges; when those
+  options cannot accept a DPoP request
   (`Attesto.Plug.Authenticate.accepts_dpop?/1`), the member is left out. An
   explicit `:dpop_signing_alg_values_supported` takes precedence.
   """
@@ -89,14 +94,25 @@ defmodule AttestoMCP.Metadata do
   def protected_resource(conn, path, opts \\ []), do: ResourceMetadata.protected_resource(conn, path, profile(opts))
 
   @doc false
-  # MCP metadata defaults, and the refusal of refresh-token scopes.
+  # MCP metadata defaults, per-mount post-quantum policy, and the refusal of refresh-token scopes.
   def profile(opts) do
     if is_list(Keyword.get(opts, :scopes_supported)),
       do: Scopes.reject_offline_access!(Keyword.get(opts, :scopes_supported), "scopes_supported")
 
     opts
+    |> normalize_authenticate_opt()
     |> default(:bearer_methods_supported, ["header"])
     |> default(:scopes_supported, Scopes.all())
+  end
+
+  defp normalize_authenticate_opt(opts) do
+    case Keyword.fetch(opts, :authenticate) do
+      {:ok, authenticate} when is_list(authenticate) ->
+        Keyword.put(opts, :authenticate, Authenticate.apply_post_quantum_signatures_opt(authenticate))
+
+      _other ->
+        opts
+    end
   end
 
   defp default(opts, key, value), do: if(is_nil(Keyword.get(opts, key)), do: Keyword.put(opts, key, value), else: opts)

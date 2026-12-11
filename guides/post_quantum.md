@@ -1,6 +1,6 @@
 # Post-quantum verification on an MCP resource server
 
-`attesto_mcp` delegates token and DPoP verification to `attesto` (`>= 2.37.0`).
+`attesto_mcp` delegates token and DPoP verification to `attesto` (`>= 2.39.0`).
 Classical defaults are unchanged: `post_quantum_signatures` defaults to `false`,
 RFC 9728 `dpop_signing_alg_values_supported` advertises only classical
 algorithms by default, and FAPI 2.0 policy is unchanged.
@@ -10,7 +10,7 @@ proofs only after you opt in explicitly.
 
 ## Runtime baseline
 
-1. Run a patched Erlang/OTP 29 release linked to OpenSSL 3.5 or later, staying
+1. Run patched Erlang/OTP 28.5 or later linked to OpenSSL 3.5 or later, staying
    on or above the security patch floor in `SECURITY.md`.
 2. Verify runtime ML-DSA capabilities with the `attesto` audit task before
    enabling verification:
@@ -132,21 +132,37 @@ already loaded in its keystore.
 
 ## Protected Resource Metadata
 
-By default, `AttestoMCP.Metadata.protected_resource/1` and `/3` publish only
-classical algorithms in `dpop_signing_alg_values_supported`
-(`Attesto.DPoP.allowed_algs/0`), even when `config` has
-`post_quantum_signatures: true`. Classical MCP clients therefore see unchanged
-discovery metadata.
+How `AttestoMCP.Metadata.protected_resource/1` and `/3` populate
+`dpop_signing_alg_values_supported` depends on whether `:authenticate` is
+supplied:
 
-When a dedicated post-quantum MCP lane intentionally advertises ML-DSA DPoP
-algorithms, pass the opted-in list explicitly:
+- **With `:authenticate`:** pass the option list given to
+  `AttestoMCP.Plug.ProtectResource` or `AttestoMCP.Plug.Authenticate`. When
+  that mount accepts DPoP, `dpop_signing_alg_values_supported` uses the same
+  effective post-quantum policy as the mount (`config.post_quantum_signatures`
+  with any per-mount `:post_quantum_signatures` override applied), so the
+  advertised list matches the `algs` parameter in the mount's
+  `WWW-Authenticate` DPoP challenges. Setting `post_quantum_signatures: false`
+  on a mount keeps its metadata classical even when `config` has
+  `post_quantum_signatures: true`; setting `post_quantum_signatures: true` on a
+  mount advertises supported ML-DSA algorithms even when `config` stays
+  classical. When the mount does not accept DPoP, the member is omitted.
+- **Without `:authenticate`:** `dpop_signing_alg_values_supported` defaults to
+  classical algorithms (`Attesto.DPoP.allowed_algs/0`) because `:config` on
+  `protected_resource/3` supplies only `authorization_servers`. Pass
+  `:authenticate` to derive from the mount, or pass
+  `:dpop_signing_alg_values_supported` explicitly to override the default:
 
 ```elixir
 attesto_mcp_protected_resource_metadata "/mcp/pq",
   scopes: [AttestoMCP.Scopes.tools_call()],
   config: {MyApp.Attesto, :config},
   base_url: "https://mcp.example.com",
-  dpop_signing_alg_values_supported: Attesto.DPoP.allowed_algs(post_quantum: true)
+  authenticate: [
+    config: {MyApp.Attesto, :config},
+    replay_check: &MyApp.DPoPReplay.check_and_record/2,
+    post_quantum_signatures: true
+  ]
 ```
 
 ## Testing your MCP pipeline

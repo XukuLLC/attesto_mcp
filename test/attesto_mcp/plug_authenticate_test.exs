@@ -6,7 +6,9 @@ defmodule AttestoMCP.Plug.AuthenticateTest do
   import Plug.Test
 
   alias Anubis.Server.Frame
+  alias Attesto.DPoP.Proof
   alias Attesto.StepUp.Requirement
+  alias AttestoMCP.Metadata
   alias AttestoMCP.Plug.Authenticate
   alias AttestoMCP.Test.DPoPReplay
   alias AttestoMCP.Test.Factory
@@ -51,6 +53,63 @@ defmodule AttestoMCP.Plug.AuthenticateTest do
       assert challenge =~ ~s(algs=")
       assert challenge =~ "ES256"
     end
+  end
+
+  test "narrowed :dpop_algs refuses disallowed proof algorithms and advertises only the narrowed list", %{
+    config: config
+  } do
+    auth_opts = [
+      config: config,
+      resource_audience: Factory.htu(),
+      htu: &Factory.htu/1,
+      replay_check: DPoPReplay.callback(),
+      dpop_algs: ["PS256"]
+    ]
+
+    initialized = Authenticate.init(auth_opts)
+
+    es256_key = Factory.dpop_jwk({:ec, "P-256"})
+    es256_jkt = Factory.dpop_jkt(es256_key)
+    es256_token = Factory.access_token(config, dpop_jkt: es256_jkt)
+    {es256_proof, ^es256_jkt} = Factory.dpop_proof(es256_token, jwk: es256_key)
+
+    rejected =
+      :post
+      |> conn("https://mcp.example.com/mcp")
+      |> put_req_header("authorization", "DPoP " <> es256_token)
+      |> put_req_header("dpop", es256_proof)
+      |> Authenticate.call(initialized)
+
+    assert rejected.halted
+    assert rejected.status == 401
+    assert JSON.decode!(rejected.resp_body)["error"] == "invalid_dpop_proof"
+    assert ["DPoP " <> challenge] = get_resp_header(rejected, "www-authenticate")
+    assert [_, "PS256"] = Regex.run(~r/\balgs="([^"]+)"/, challenge)
+
+    ps256_key = JOSE.JWK.generate_key({:rsa, 2048})
+    ps256_jkt = Factory.dpop_jkt(ps256_key)
+    ps256_token = Factory.access_token(config, dpop_jkt: ps256_jkt)
+    assert {:ok, ps256_proof} = Proof.build(ps256_key, "POST", Factory.htu(), access_token: ps256_token, alg: "PS256")
+
+    accepted =
+      :post
+      |> conn("https://mcp.example.com/mcp")
+      |> put_req_header("authorization", "DPoP " <> ps256_token)
+      |> put_req_header("dpop", ps256_proof)
+      |> Authenticate.call(initialized)
+
+    refute accepted.halted
+    assert accepted.assigns.attesto_mcp_sender.binding == :dpop
+    assert accepted.assigns.attesto_mcp_sender.jkt == ps256_jkt
+
+    metadata =
+      Metadata.protected_resource(
+        resource: "https://mcp.example.com/mcp",
+        authorization_servers: ["https://auth.example.com"],
+        authenticate: auth_opts
+      )
+
+    assert metadata["dpop_signing_alg_values_supported"] == ["PS256"]
   end
 
   describe "Streamable HTTP Origin validation" do

@@ -31,11 +31,11 @@ Phoenix hosts.
 
 ## Post-quantum deployment
 
-MCP does not add a separate cryptosystem here. Run the host on a patched OTP 29
-runtime, prefer RFC 10024 hybrid TLS, and use the registered signing algorithms
-and explicit policy supplied by `attesto`. RFC 9964 ML-DSA is opt-in and does
-not extend the FAPI 2.0 allowlist. See the core
-[post-quantum deployment guide](https://github.com/XukuLLC/attesto/blob/main/guides/post_quantum.md)
+MCP does not add a separate cryptosystem here. Run the host on patched OTP 28.5
+or later linked to OpenSSL 3.5 or later, prefer RFC 10024 hybrid TLS, and use
+the registered signing algorithms and explicit policy supplied by `attesto`.
+RFC 9964 ML-DSA is opt-in and does not extend the FAPI 2.0 allowlist. See the
+core [post-quantum deployment guide](https://github.com/XukuLLC/attesto/blob/main/guides/post_quantum.md)
 for the runtime audit and rollover plan.
 
 For an RFC 9964 resource-server lane, set `post_quantum_signatures: true` on
@@ -584,11 +584,11 @@ A stable `2.x` release. Public functions remain compatible within 2.x where
 security permits. Security and correctness fixes may tighten validation or
 derived defaults in a minor release; the CHANGELOG identifies required
 migrations and behavior changes. Pin an exact minor when unchanged behavior is
-required. Pin to `~> 2.14` for the current security boundary.
+required. Pin to `~> 2.15` for the current security boundary.
 
 ## Security notes
 
-- Deploy AttestoMCP 2.14.0 with Attesto 2.37.0 or later in the 2.x line. This
+- Deploy AttestoMCP 2.15.0 with Attesto 2.39.0 or later in the 2.x line. This
   floor supplies the shared protected-resource metadata, strict URI policy, and
   null-aware confirmation checks used directly by the MCP boundary.
 - Use HTTPS for HTTP MCP servers.
