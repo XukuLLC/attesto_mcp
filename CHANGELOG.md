@@ -38,6 +38,9 @@ Requires `attesto >= 2.39.0 and < 3.0.0`.
 
 ### Security
 
+- Requires Phoenix 1.7.26 or 1.8.18 or later (was 1.7.25 or 1.8.17) for
+  EEF-CVE-2026-121807 (CVE-2026-121807, GHSA-mp48-9ff3-7rrv), excessive memory
+  use when decoding socket messages.
 - Raises the documented Erlang/OTP runtime floor in `SECURITY.md` and the CI
   workflow pins to OTP 27.3.4.21, 28.5.0.10, and 29.2. Those releases carry the
   December 2026 `public_key`, `ssl`, and `inet_drv` security fixes

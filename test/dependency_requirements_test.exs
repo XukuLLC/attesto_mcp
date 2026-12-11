@@ -10,8 +10,8 @@ defmodule AttestoMCP.DependencyRequirementsTest do
   end
 
   test "optional integrations admit their patched or tested floors and reject the next major" do
-    assert_matches(requirement!(:phoenix), ~w(1.7.25 1.8.17 1.99.0))
-    refute_matches(requirement!(:phoenix), ~w(1.7.24 1.8.16 2.0.0))
+    assert_matches(requirement!(:phoenix), ~w(1.7.26 1.8.18 1.99.0))
+    refute_matches(requirement!(:phoenix), ~w(1.7.25 1.8.17 2.0.0))
 
     assert_matches(requirement!(:igniter), ~w(0.6.0 0.99.0))
     refute_matches(requirement!(:igniter), ~w(0.5.99 1.0.0))
