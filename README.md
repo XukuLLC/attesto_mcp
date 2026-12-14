@@ -200,7 +200,7 @@ either here.
 ```elixir
 def deps do
   [
-    {:attesto_mcp, "~> 2.14"}
+    {:attesto_mcp, "~> 2.15"}
   ]
 end
 ```
@@ -588,7 +588,7 @@ required. Pin to `~> 2.15` for the current security boundary.
 
 ## Security notes
 
-- Deploy AttestoMCP 2.15.0 with Attesto 2.39.0 or later in the 2.x line. This
+- Deploy AttestoMCP 2.15.1 with Attesto 2.39.0 or later in the 2.x line. This
   floor supplies the shared protected-resource metadata, strict URI policy, and
   null-aware confirmation checks used directly by the MCP boundary.
 - Use HTTPS for HTTP MCP servers.
