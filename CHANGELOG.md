@@ -24,6 +24,11 @@ fixes may tighten validation or derived defaults in a minor release.
   as a plain certificate, as the macOS System keychain can; 1.12.1 leaves such
   certificates out of the trust anchors.
 
+### Documentation
+
+- The proxy-origin guide links to the MCP 2026-07-28 Authorization
+  [Scope Selection Strategy](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#scope-selection-strategy).
+
 ## [2.15.1] - 2026-12-14
 
 ### Security

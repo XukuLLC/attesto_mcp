@@ -96,7 +96,9 @@ and `AttestoMCP.Plug.Authenticate`, so the built-in 401 challenge omits
 clients to the route minimum because they fall back to `scopes_supported`
 only when the challenge omits `scope`. Pass an explicit list or callback in
 `:challenge_scopes` to advertise scopes.
-[MCP Authorization, Scope Selection Strategy](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#scope-selection-strategy)
+See the MCP Authorization Scope Selection Strategy for
+[2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#scope-selection-strategy)
+and [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#scope-selection-strategy).
 
 With the origin pinned you do **not** need a bespoke canonical-host guard plug in
 front of the metadata routes: a spoofed `Host`/`X-Forwarded-Host` can no longer
