@@ -42,8 +42,8 @@ defmodule AttestoMCP.DependencyRequirementsTest do
     assert_matches(requirement!(:db_connection), ~w(2.10.3 2.99.0))
     refute_matches(requirement!(:db_connection), ~w(2.10.2 3.0.0))
 
-    assert_matches(requirement!(:postgrex), ~w(0.22.4 0.99.0))
-    refute_matches(requirement!(:postgrex), ~w(0.22.3 1.0.0))
+    assert_matches(requirement!(:postgrex), ~w(0.23.1 0.99.0))
+    refute_matches(requirement!(:postgrex), ~w(0.22.4 0.23.0 1.0.0))
   end
 
   defp assert_matches(requirement, versions) do
