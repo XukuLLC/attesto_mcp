@@ -61,7 +61,7 @@ defmodule AttestoMCP.MixProject do
       # Library consumers never call the installer at runtime, so the dependency
       # stays out of their closure unless they opt into the codegen tooling.
       {:igniter, ">= 0.6.0 and < 0.8.1 or >= 0.8.4 and < 1.0.0", optional: true},
-      {:mint, ">= 1.12.0 and < 2.0.0", optional: true},
+      {:mint, ">= 1.12.1 and < 2.0.0", optional: true},
 
       # Optional: only needed by `AttestoMCP.Anubis`, the frame-auth bridge for
       # hosts running an Anubis MCP server. The module is compile-guarded on
@@ -89,7 +89,7 @@ defmodule AttestoMCP.MixProject do
       # own host application supplies `ecto_sql` + a driver.
       {:db_connection, ">= 2.10.3 and < 3.0.0", only: :test},
       {:ecto_sql, "~> 3.10", only: :test},
-      {:postgrex, ">= 0.22.4 and < 1.0.0", only: :test},
+      {:postgrex, ">= 0.23.1 and < 1.0.0", only: :test},
 
       # test-only: the `mix attesto_mcp.install` tests drive a synthetic Phoenix
       # project via `Igniter.Test.phx_test_project/1`, which needs igniter's
