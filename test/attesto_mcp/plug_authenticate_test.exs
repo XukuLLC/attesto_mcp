@@ -35,6 +35,50 @@ defmodule AttestoMCP.Plug.AuthenticateTest do
     assert get_resp_header(configured, "www-authenticate") == [metadata_challenge <> ~s(, scope="tools.call")]
   end
 
+  test "rejects malformed Bearer and DPoP credentials before proof or token verification", %{config: config} do
+    verify = fn _config, token, _opts ->
+      send(self(), {:verify_token, token})
+      {:error, :invalid_token}
+    end
+
+    for scheme <- ["Bearer", "DPoP"] do
+      response =
+        :post
+        |> conn(Factory.htu())
+        |> put_req_header("authorization", scheme <> " token with spaces")
+        |> Factory.authenticate(config, replay_check: DPoPReplay.callback(), verify: verify)
+
+      assert response.status == 401
+
+      assert JSON.decode!(response.resp_body) == %{
+               "error" => "invalid_token",
+               "error_description" => "missing or malformed Authorization header"
+             }
+
+      refute_received {:verify_token, _}
+    end
+  end
+
+  test "a verified claim with invalid scope tokens grants no scopes", %{config: config} do
+    {:ok, claims} = Attesto.JWS.peek_json(Factory.access_token(config), :payload)
+
+    token =
+      Attesto.JWS.sign_current(
+        Attesto.Config.access_token_keystore(config),
+        Map.put(claims, "scope", "tools.call bad\tscope\nother"),
+        typ: "at+jwt"
+      )
+
+    response =
+      :post
+      |> conn("/mcp")
+      |> put_req_header("authorization", "Bearer " <> token)
+      |> Factory.authenticate(config)
+
+    refute response.halted
+    assert response.assigns.attesto_mcp_scopes == []
+  end
+
   test "DPoP-only endpoints reject Bearer and advertise accepted proof algorithms", %{config: config} do
     for token <- [Factory.access_token(config), "not-a-jwt"] do
       response =

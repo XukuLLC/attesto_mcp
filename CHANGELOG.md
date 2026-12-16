@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
-## Unreleased
+## [2.16.0] - 2026-12-16
 
 ### Security
 
@@ -16,7 +16,20 @@ fixes may tighten validation or derived defaults in a minor release.
   did not hold the server to proving it knew the password (CVE-2026-151446).
   Hex has retired 0.23.0. The published package does not depend on Postgrex.
 
+### Behavior change
+
+- Previously, MCP authentication split verified scope claims on any ASCII
+  whitespace. Now it uses ASCII spaces as delimiters and grants no scopes
+  when any scope token is invalid (RFC 6749 §3.3).
+
+- Previously, malformed Bearer and DPoP header credentials could reach
+  proof handling or token verification. Now the plug rejects credentials
+  outside the token68 grammar before either step
+  (RFC 6750 §2.1, RFC 9110 §11.2, RFC 9449 §7.1).
+
 ### Changed
+
+- Requires `attesto >= 2.40.0 and < 3.0.0` (was `>= 2.39.0`).
 
 - Requires optional `mint >= 1.12.1 and < 2.0.0` (was `>= 1.12.0`). Mint 1.12.0
   raised a `MatchError` on every HTTPS connection that used the default trust

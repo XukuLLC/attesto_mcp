@@ -200,7 +200,7 @@ either here.
 ```elixir
 def deps do
   [
-    {:attesto_mcp, "~> 2.15"}
+    {:attesto_mcp, "~> 2.16"}
   ]
 end
 ```
@@ -584,13 +584,13 @@ A stable `2.x` release. Public functions remain compatible within 2.x where
 security permits. Security and correctness fixes may tighten validation or
 derived defaults in a minor release; the CHANGELOG identifies required
 migrations and behavior changes. Pin an exact minor when unchanged behavior is
-required. Pin to `~> 2.15` for the current security boundary.
+required. Pin to `~> 2.16` for the current security boundary.
 
 ## Security notes
 
-- Deploy AttestoMCP 2.15.1 with Attesto 2.39.0 or later in the 2.x line. This
-  floor supplies the shared protected-resource metadata, strict URI policy, and
-  null-aware confirmation checks used directly by the MCP boundary.
+- Deploy AttestoMCP 2.16.0 with Attesto 2.40.0 or later in the 2.x line. This
+  floor enforces strict parsing of verified scope claims and rejects malformed
+  Bearer and DPoP header credentials at the MCP boundary.
 - Use HTTPS for HTTP MCP servers.
 - Validate token audience/resource identifiers for the exact MCP endpoint. When
   one server fronts more than one resource, enable `resource_audience: :resource`
