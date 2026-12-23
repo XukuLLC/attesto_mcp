@@ -167,6 +167,15 @@ defmodule AttestoMCP.Telemetry do
     conn
     |> put_outcome(outcome || refusal_outcome(status, body))
     |> deliver_error(status, body, host)
+    |> halt_refusal()
+  end
+
+  # A refusal is final whether or not the host's hook halted the connection:
+  # the plugs read `conn.halted` to tell a refused request from an accepted one.
+  defp halt_refusal(%Plug.Conn{} = conn), do: halt(conn)
+
+  defp halt_refusal(_other) do
+    raise ArgumentError, "AttestoMCP: the :send_error hook must return a Plug.Conn"
   end
 
   @doc false

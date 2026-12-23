@@ -5,6 +5,25 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
+## [Unreleased]
+
+### Security
+
+- Halt every refusal that is rendered through a host `:send_error` hook.
+  The authentication and scope plugs tell a refused request from an accepted
+  one by the halted connection. A hook that sent the response without
+  calling `Plug.Conn.halt/1` let a request refused for a missing or invalid
+  token, a missing scope or a refused principal continue to the MCP handler.
+- Requires `plug >= 1.21.0 and < 2.0.0` (was `>= 1.20.6`). Plug 1.21.0 fixes
+  CVE-2026-155471, in which other local users could read uploaded files.
+
+### Behavior change
+
+- Previously, the connection returned by a host `:send_error` hook was passed
+  on unchanged, except on the forbidden-origin path. Now it is always halted,
+  and `ArgumentError` is raised when the hook returns something other than a
+  `Plug.Conn`. A hook that already halts is unaffected.
+
 ## [2.16.0] - 2026-12-16
 
 ### Security

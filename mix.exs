@@ -49,7 +49,7 @@ defmodule AttestoMCP.MixProject do
       attesto_dep(),
       # Required because the shipped public test helpers call JOSE directly.
       {:jose, ">= 1.11.13 and < 2.0.0"},
-      {:plug, ">= 1.20.6 and < 2.0.0"},
+      {:plug, ">= 1.21.0 and < 2.0.0"},
       {:telemetry, "~> 1.0"},
 
       # Optional: only needed by AttestoMCP.Router and AttestoMCP.MetadataController.

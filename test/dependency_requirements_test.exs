@@ -2,11 +2,11 @@ defmodule AttestoMCP.DependencyRequirementsTest do
   @moduledoc false
   use ExUnit.Case, async: true
 
-  test "Plug admits the December 2026 parser-limit fixes and rejects every earlier release" do
+  test "Plug admits the upload permission fix and rejects every earlier release" do
     requirement = requirement!(:plug)
 
-    assert_matches(requirement, ~w(1.20.6 1.99.0))
-    refute_matches(requirement, ~w(1.16.6 1.17.4 1.18.5 1.19.5 1.20.3 1.20.4 1.20.5 2.0.0))
+    assert_matches(requirement, ~w(1.21.0 1.99.0))
+    refute_matches(requirement, ~w(1.16.6 1.17.4 1.18.5 1.19.5 1.20.3 1.20.4 1.20.5 1.20.6 2.0.0))
   end
 
   test "optional integrations admit their patched or tested floors and reject the next major" do
