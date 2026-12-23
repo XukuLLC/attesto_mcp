@@ -318,6 +318,38 @@ defmodule AttestoMCP.TelemetryTest do
       assert_span(:authenticate, %{outcome: :missing_credentials})
     end
 
+    test "a host :send_error hook that sends without halting cannot let a refused request continue",
+         %{config: config} do
+      send_error = fn conn, status, body -> send_resp(conn, status, body["error"]) end
+
+      unauthenticated =
+        :post
+        |> conn("/mcp")
+        |> Factory.authenticate(config, send_error: send_error)
+
+      assert unauthenticated.halted
+      assert unauthenticated.status == 401
+      assert Telemetry.outcome(unauthenticated) == :missing_credentials
+
+      under_scoped =
+        config
+        |> Factory.access_token(scopes: [Scopes.resources_read()])
+        |> bearer()
+        |> Factory.authenticate(config, send_error: send_error)
+        |> RequireScopes.call(RequireScopes.init(scopes: [Scopes.tools_call()], send_error: send_error))
+
+      assert under_scoped.halted
+      assert under_scoped.status == 403
+    end
+
+    test "a host :send_error hook that returns something other than a connection raises", %{config: config} do
+      assert_raise ArgumentError, ~r/must return a Plug.Conn/, fn ->
+        :post
+        |> conn("/mcp")
+        |> Factory.authenticate(config, send_error: fn _conn, _status, _body -> :ok end)
+      end
+    end
+
     test "a custom :www_authenticate override does not hide the outcome", %{config: config} do
       conn =
         :post
