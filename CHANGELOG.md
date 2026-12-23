@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
-## [Unreleased]
+## [2.17.0] - 2026-12-23
 
 ### Security
 
@@ -16,6 +16,8 @@ fixes may tighten validation or derived defaults in a minor release.
   token, a missing scope or a refused principal continue to the MCP handler.
 - Requires `plug >= 1.21.0 and < 2.0.0` (was `>= 1.20.6`). Plug 1.21.0 fixes
   CVE-2026-155471, in which other local users could read uploaded files.
+- Requires `attesto >= 2.41.0 and < 3.0.0` (was `>= 2.40.0`), which halts the
+  refusals its own plugs render through a `:send_error` hook.
 
 ### Behavior change
 

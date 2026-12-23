@@ -15,7 +15,7 @@ defmodule AttestoMCP.MinimumConsumer.MixProject do
   defp deps do
     [
       {:attesto_mcp, path: "../..", override: true},
-      {:attesto, "== 2.40.0"},
+      {:attesto, "== 2.41.0"},
       {:jose, "== 1.11.13", override: true},
       {:plug, "== 1.21.0", override: true},
       {:phoenix, "== 1.7.26", override: true}
