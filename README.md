@@ -588,7 +588,7 @@ required. Pin to `~> 2.17` for the current security boundary.
 
 ## Security notes
 
-- Deploy AttestoMCP 2.17.0 with Attesto 2.41.0 or later in the 2.x line. This
+- Deploy AttestoMCP 2.17.1 with Attesto 2.41.0 or later in the 2.x line. This
   floor enforces strict parsing of verified scope claims and rejects malformed
   Bearer and DPoP header credentials at the MCP boundary.
 - Use HTTPS for HTTP MCP servers.

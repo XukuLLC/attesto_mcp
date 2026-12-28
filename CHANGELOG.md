@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format is based on
 remain compatible within 2.x where security permits; security and correctness
 fixes may tighten validation or derived defaults in a minor release.
 
+## [2.17.1] - 2026-12-28
+
+### Security
+
+- Requires optional `mint >= 1.12.2 and < 2.0.0` (was `>= 1.12.1`), and the
+  lock moves to 1.12.2. Mint 1.12.1 and earlier spent CPU on every HTTP/1 body
+  fragment and HTTP/2 response when a server sent an unbounded
+  `content-length` value (EEF-CVE-2026-155482).
+
 ## [2.17.0] - 2026-12-23
 
 ### Security
