@@ -11,7 +11,7 @@ defmodule AttestoMCP.MixProject do
   alias AttestoMCP.Test.DPoPAssertions
   alias AttestoMCP.Test.DPoPReplay
 
-  @version "2.17.0"
+  @version "2.17.1"
   @url "https://github.com/XukuLLC/attesto_mcp"
   @maintainers ["Neil Berkman"]
 
@@ -61,7 +61,7 @@ defmodule AttestoMCP.MixProject do
       # Library consumers never call the installer at runtime, so the dependency
       # stays out of their closure unless they opt into the codegen tooling.
       {:igniter, ">= 0.6.0 and < 0.8.1 or >= 0.8.4 and < 1.0.0", optional: true},
-      {:mint, ">= 1.12.1 and < 2.0.0", optional: true},
+      {:mint, ">= 1.12.2 and < 2.0.0", optional: true},
 
       # Optional: only needed by `AttestoMCP.Anubis`, the frame-auth bridge for
       # hosts running an Anubis MCP server. The module is compile-guarded on
