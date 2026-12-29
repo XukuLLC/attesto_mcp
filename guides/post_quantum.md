@@ -1,12 +1,14 @@
 # Post-quantum verification on an MCP resource server
 
-`attesto_mcp` delegates token and DPoP verification to `attesto` (`>= 2.41.0`).
-Classical defaults are unchanged: `post_quantum_signatures` defaults to `false`,
-RFC 9728 `dpop_signing_alg_values_supported` advertises only classical
-algorithms by default, and FAPI 2.0 policy is unchanged.
+MCP adds no cryptosystem of its own. `attesto_mcp` delegates token and DPoP
+verification to `attesto` (`>= 2.41.0`) and uses its registered signing
+algorithms and explicit policy.
 
-An MCP resource server accepts RFC 9964 ML-DSA access tokens and ML-DSA DPoP
-proofs only after you opt in explicitly.
+The defaults are classical: `post_quantum_signatures` defaults to `false`, and
+RFC 9728 `dpop_signing_alg_values_supported` advertises only classical
+algorithms. An MCP resource server accepts RFC 9964 ML-DSA access tokens and
+ML-DSA DPoP proofs only after the host opts in. The opt-in does not extend the
+FAPI 2.0 algorithm allowlist or widen FAPI client-authentication policy.
 
 ## Runtime baseline
 
@@ -59,7 +61,8 @@ defmodule MyApp.Attesto do
 end
 ```
 
-Wire `AttestoMCP.Plug.ProtectResource` as usual (see `guides/mcp_wiring.md`).
+Wire `AttestoMCP.Plug.ProtectResource` as usual (see
+[Wiring an MCP server](mcp_wiring.md)).
 The same config works for both `ProtectResource.init/1` (`call/2`) and the
 two-phase `ProtectResource.prepare/1` -> `authenticate/2` -> `authorize/3`
 boundary:
@@ -110,19 +113,19 @@ closures so the plug works under `plug_init_mode: :compile`.
 Deploy verification on every MCP resource server before the authorization
 server switches its access-token signer:
 
-1. **Publish:** the authorization server keeps its classical signing key primary
+1. Publish: the authorization server keeps its classical signing key primary
    and adds the ML-DSA public AKP JWK to `Attesto.Keystore.Static`
    (`verification_jwks`) and its published JWKS. Resource servers fetch and
    retain the overlapping key set while keeping `post_quantum_signatures: false`.
-2. **Verify (resource servers first):** set `post_quantum_signatures: true` on
+2. Verify, resource servers first: set `post_quantum_signatures: true` on
    each MCP resource server. During overlap, `ProtectResource` accepts both
    classical tokens and ML-DSA tokens verified by trusted keys in the keystore.
-3. **Sign:** the authorization server configures `Attesto.Keystore.StaticAKP`
+3. Sign: the authorization server configures `Attesto.Keystore.StaticAKP`
    as `access_token_keystore` with the outgoing classical public PEM retained in
    `verification_pems`, while keeping the general `keystore` classical so ID
    tokens, JARM, logout tokens, and signed introspection stay classical unless
    a client registered otherwise.
-4. **Retire:** remove the outgoing classical verification key only after token
+4. Retire: remove the outgoing classical verification key only after token
    lifetime, clock skew, JWKS cache TTL, and rollback windows have elapsed.
 
 If a resource server still runs with `post_quantum_signatures: false`, it
@@ -136,7 +139,7 @@ How `AttestoMCP.Metadata.protected_resource/1` and `/3` populate
 `dpop_signing_alg_values_supported` depends on whether `:authenticate` is
 supplied:
 
-- **With `:authenticate`:** pass the option list given to
+- With `:authenticate`: pass the option list given to
   `AttestoMCP.Plug.ProtectResource` or `AttestoMCP.Plug.Authenticate`. When
   that mount accepts DPoP, `dpop_signing_alg_values_supported` uses the same
   effective post-quantum policy as the mount (`config.post_quantum_signatures`
@@ -147,7 +150,7 @@ supplied:
   `post_quantum_signatures: true`; setting `post_quantum_signatures: true` on a
   mount advertises supported ML-DSA algorithms even when `config` stays
   classical. When the mount does not accept DPoP, the member is omitted.
-- **Without `:authenticate`:** `dpop_signing_alg_values_supported` defaults to
+- Without `:authenticate`: `dpop_signing_alg_values_supported` defaults to
   classical algorithms (`Attesto.DPoP.allowed_algs/0`) because `:config` on
   `protected_resource/3` supplies only `authorization_servers`. Pass
   `:authenticate` to derive from the mount, or pass
