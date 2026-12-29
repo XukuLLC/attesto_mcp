@@ -159,8 +159,9 @@ defmodule AttestoMCP.MixProject do
       extras: [
         "README.md",
         "guides/mcp_wiring.md",
-        "guides/post_quantum.md",
         "guides/proxy_origin.md",
+        "guides/post_quantum.md",
+        "guides/transport_bridge.md",
         "CHANGELOG.md",
         "CONTRIBUTING.md",
         "SECURITY.md",

@@ -35,8 +35,8 @@ defmodule Mix.Tasks.AttestoMcp.Install.Sessions.Docs do
         `attesto_mcp_anubis_sessions` table;
       * if an existing Anubis installation already has the former
         `attesto_mcp_sessions` table with `state` and `expires_at` columns, do
-        not generate a fresh table. Follow the data-preserving rename in the
-        README section "Upgrading the Anubis Ecto session table";
+        not generate a fresh table. Follow the data-preserving rename in
+        "Upgrading the Anubis Ecto session table" in `guides/transport_bridge.md`;
       * with `--registry`, wire `registry: {AttestoMCP.Anubis.Registry.Horde, []}`
         into your Anubis server child spec, and connect the nodes (e.g.
         `libcluster`).
@@ -131,9 +131,9 @@ if Code.ensure_loaded?(Igniter) do
 
       Existing Anubis installation — if `attesto_mcp_sessions` has `state` and
       `expires_at` columns, do not run the fresh-create command. Follow the
-      data-preserving rename in the README section "Upgrading the Anubis Ecto
-      session table". An attesto_mcp_server table with `namespace` and `record`
-      columns is a different schema and must remain in place.
+      data-preserving rename in "Upgrading the Anubis Ecto session table" in
+      guides/transport_bridge.md. An attesto_mcp_server table with `namespace`
+      and `record` columns is a different schema and must remain in place.
       """
 
       if registry? do

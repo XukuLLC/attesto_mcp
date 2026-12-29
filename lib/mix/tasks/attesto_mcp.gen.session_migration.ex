@@ -28,9 +28,9 @@ if Code.ensure_loaded?(Mix.Ecto) do
     The generated migration is reversible.
 
     Existing installations that used the former `attesto_mcp_sessions` name
-    should apply the data-preserving rename documented in the README. Do not
-    rename an `attesto_mcp_server` table that has `namespace` and `record`
-    columns; that is a different schema.
+    should apply the data-preserving rename documented in
+    `guides/transport_bridge.md`. Do not rename an `attesto_mcp_server` table
+    that has `namespace` and `record` columns; that is a different schema.
     """
 
     use Mix.Task
@@ -95,8 +95,8 @@ if Code.ensure_loaded?(Mix.Ecto) do
           found a former AttestoMCP Anubis session migration at #{legacy_file}.
 
           Do not generate a second, empty session table. Follow the
-          data-preserving rename in the README section "Upgrading the Anubis
-          Ecto session table" before starting upgraded nodes.
+          data-preserving rename in "Upgrading the Anubis Ecto session table"
+          in guides/transport_bridge.md before starting upgraded nodes.
 
           An attesto_mcp_server migration with `namespace` and `record` columns
           is a different schema and does not trigger this guard.
